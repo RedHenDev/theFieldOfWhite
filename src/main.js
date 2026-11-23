@@ -515,12 +515,19 @@ function addActors(random) {
 
 function makeIceBlock(x, z, random) {
   const geometry = new THREE.BoxGeometry(5.2, 5.2, 5.2);
-  const material = new THREE.MeshStandardMaterial({
-    color: random ? '#d5edf2' : '#d5edf2',
-    roughness: 0.18,
-    metalness: 0.08,
+  const material = new THREE.MeshPhysicalMaterial({
+    color: '#a8d9ea',
+    roughness: 0.12,
+    metalness: 0.05,
+    transmission: 0.32,
+    thickness: 2.8,
+    ior: 1.31,
     transparent: true,
-    opacity: 0.92
+    opacity: 0.78,
+    emissive: '#58aeca',
+    emissiveIntensity: 0.28,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.12
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, terrainHeight(x, z) + 3.1, z);
@@ -532,11 +539,11 @@ function makeIceBlock(x, z, random) {
     mass: 5,
     shape: new CANNON.Box(new CANNON.Vec3(2.6, 2.6, 2.6)),
     position: new CANNON.Vec3(x, terrainHeight(x, z) + 3.1, z),
-    linearDamping: 0.45,
-    angularDamping: 0.55
+    linearDamping: 0.82,
+    angularDamping: 0.94
   });
   physics.addBody(body);
-  return { mesh, body, dragging: false, frozenUntil: performance.now() + 800 };
+  return { mesh, body, dragging: false, frozenUntil: performance.now() + 800, bodyYaw: random() * Math.PI * 2 };
 }
 
 function addIceBlocks(random) {
@@ -585,8 +592,12 @@ renderer.domElement.addEventListener('pointermove', event => {
   if (!raycaster.ray.intersectPlane(dragPlane, dragPoint)) return;
   const delta = dragPoint.clone().sub(lastDragPoint);
   draggedBlock.body.wakeUp();
-  draggedBlock.body.applyImpulse(new CANNON.Vec3(delta.x * 22, 0, delta.z * 22), draggedBlock.body.position);
-  draggedBlock.body.angularVelocity.y += delta.x * 0.18 - delta.z * 0.12;
+  const impulseScale = 12;
+  draggedBlock.body.applyImpulse(new CANNON.Vec3(delta.x * impulseScale, 0, delta.z * impulseScale), draggedBlock.body.position);
+  draggedBlock.body.velocity.x = THREE.MathUtils.clamp(draggedBlock.body.velocity.x, -12, 12);
+  draggedBlock.body.velocity.z = THREE.MathUtils.clamp(draggedBlock.body.velocity.z, -12, 12);
+  draggedBlock.body.angularVelocity.set(0, 0, 0);
+  draggedBlock.bodyYaw -= delta.x * 0.012 + delta.z * 0.004;
   lastDragPoint.copy(dragPoint);
 });
 
@@ -607,20 +618,37 @@ function syncIceToTerrain(block) {
   const halfHeight = 2.6;
   if (position.y < surface + halfHeight) {
     position.y = surface + halfHeight;
+    block.body.velocity.x *= 0.94;
+    block.body.velocity.z *= 0.94;
+    block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -5, 5);
+    block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -5, 5);
     block.body.velocity.y = Math.max(0, block.body.velocity.y);
-    block.body.angularVelocity.x *= 0.78;
-    block.body.angularVelocity.z *= 0.78;
+    block.body.angularVelocity.set(0, 0, 0);
 
     const epsilon = 1;
     const gradientX = (terrainHeight(position.x + epsilon, position.z) - terrainHeight(position.x - epsilon, position.z)) / (epsilon * 2);
     const gradientZ = (terrainHeight(position.x, position.z + epsilon) - terrainHeight(position.x, position.z - epsilon)) / (epsilon * 2);
     if (!block.dragging && performance.now() > block.frozenUntil) {
-      block.body.applyForce(new CANNON.Vec3(-gradientX * 18, 0, -gradientZ * 18), block.body.position);
+      block.body.applyForce(new CANNON.Vec3(-gradientX * 7, 0, -gradientZ * 7), block.body.position);
     }
   }
 
+  block.body.quaternion.set(0, 0, 0, 1);
+
+  const epsilon = 1.5;
+  const gradientX = (terrainHeight(position.x + epsilon, position.z) - terrainHeight(position.x - epsilon, position.z)) / (epsilon * 2);
+  const gradientZ = (terrainHeight(position.x, position.z + epsilon) - terrainHeight(position.x, position.z - epsilon)) / (epsilon * 2);
+  const targetSlopeX = THREE.MathUtils.clamp(-gradientZ * 0.12, -0.12, 0.12);
+  const targetSlopeZ = THREE.MathUtils.clamp(gradientX * 0.12, -0.12, 0.12);
+
+  if (!block.visualRotation) {
+    block.visualRotation = new THREE.Euler();
+  }
+  block.visualRotation.x = THREE.MathUtils.lerp(block.visualRotation.x, targetSlopeX, 0.035);
+  block.visualRotation.z = THREE.MathUtils.lerp(block.visualRotation.z, targetSlopeZ, 0.035);
+
   block.mesh.position.set(position.x, position.y, position.z);
-  block.mesh.quaternion.set(block.body.quaternion.x, block.body.quaternion.y, block.body.quaternion.z, block.body.quaternion.w);
+  block.mesh.quaternion.setFromEuler(block.visualRotation.x, block.bodyYaw || 0, block.visualRotation.z, 'XYZ');
 }
 
 const clock = new THREE.Clock();
