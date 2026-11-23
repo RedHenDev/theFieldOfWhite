@@ -57,12 +57,12 @@ scene.fog = new THREE.FogExp2('#d9e7ed', 0.00135);
 
 function createSnowTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
+  canvas.width = 2048;
+  canvas.height = 2048;
   const context = canvas.getContext('2d');
 
   context.fillStyle = '#edf4f5';
-  context.fillRect(0, 0, 1024, 1024);
+  context.fillRect(0, 0, 2048, 2048);
 
   let seed = 0x5f3759df;
   const random = () => {
@@ -71,31 +71,40 @@ function createSnowTexture() {
     return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
   };
 
-  for (let i = 0; i < 76000; i++) {
-    const x = random() * 1024;
-    const y = random() * 1024;
+  for (let i = 0; i < 220000; i++) {
+    const x = random() * 2048;
+    const y = random() * 2048;
     const tone = random();
     if (tone > 0.985) {
-      context.fillStyle = random() > 0.66
-        ? 'rgba(255,238,180,.98)'
-        : random() > 0.33
-          ? 'rgba(133,190,218,.94)'
-          : 'rgba(83,145,178,.88)';
-      context.fillRect(x, y, 0.7 + random() * 1.2, 0.7 + random() * 1.2);
+      context.fillStyle = random() > 0.5
+        ? 'rgba(116,153,168,.44)'
+        : 'rgba(139,148,152,.42)';
+      context.fillRect(x, y, 1 + random() * 2.5, 1 + random() * 2.5);
     } else {
       context.fillStyle = tone > 0.93
-        ? 'rgba(92,155,188,.82)'
-        : random() > 0.78
-          ? 'rgba(232,209,132,.58)'
-          : 'rgba(255,255,255,.42)';
-      context.fillRect(x, y, 0.35 + random() * 0.55, 0.35 + random() * 0.55);
+        ? 'rgba(132,170,185,.38)'
+        : random() > 0.5
+          ? 'rgba(161,170,173,.30)'
+          : 'rgba(112,151,168,.34)';
+      context.fillRect(x, y, 0.7 + random() * 1.8, 0.7 + random() * 1.8);
     }
   }
 
+  for (let i = 0; i < 18000; i++) {
+    const x = random() * 2048;
+    const y = random() * 2048;
+    const size = 4 + random() * 8;
+    const palette = random();
+    context.fillStyle = palette > 0.5
+      ? 'rgba(128,138,142,.38)'
+      : 'rgba(112,151,168,.36)';
+    context.fillRect(x, y, size, size * (0.35 + random() * 0.45));
+  }
+
   context.globalCompositeOperation = 'screen';
-  for (let i = 0; i < 900; i++) {
-    const x = random() * 1024;
-    const y = random() * 1024;
+  for (let i = 0; i < 1800; i++) {
+    const x = random() * 2048;
+    const y = random() * 2048;
     const radius = 1 + random() * 4;
     const glint = context.createRadialGradient(x, y, 0, x, y, radius);
     glint.addColorStop(0, 'rgba(255,255,255,.95)');
@@ -108,8 +117,10 @@ function createSnowTexture() {
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1, 1);
+  texture.repeat.set(4, 4);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.NearestMipmapLinearFilter;
+  texture.magFilter = THREE.NearestFilter;
   texture.anisotropy = 16;
   texture.needsUpdate = true;
   return texture;
@@ -375,6 +386,8 @@ function createTerrainChunk(chunkX, chunkZ) {
   const material = new THREE.MeshStandardMaterial({
     color: '#edf4f5',
     map: snowTexture,
+    bumpMap: snowTexture,
+    bumpScale: 0.28,
     vertexColors: true,
     roughness: 0.68,
     metalness: 0.12
@@ -543,7 +556,7 @@ function makeIceBlock(x, z, random) {
     angularDamping: 0.94
   });
   physics.addBody(body);
-  return { mesh, body, dragging: false, frozenUntil: performance.now() + 800, bodyYaw: random() * Math.PI * 2 };
+  return { mesh, body, dragging: false, dragTarget: null, dragOffset: null, frozenUntil: performance.now() + 800, bodyYaw: random() * Math.PI * 2 };
 }
 
 function addIceBlocks(random) {
@@ -581,6 +594,8 @@ renderer.domElement.addEventListener('pointerdown', event => {
   controls.enabled = false;
   dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), draggedBlock.mesh.position);
   raycaster.ray.intersectPlane(dragPlane, dragPoint);
+  draggedBlock.dragOffset = draggedBlock.mesh.position.clone().sub(dragPoint);
+  draggedBlock.dragTarget = dragPoint.clone().add(draggedBlock.dragOffset);
   lastDragPoint = dragPoint.clone();
   renderer.domElement.setPointerCapture(event.pointerId);
 });
@@ -591,11 +606,12 @@ renderer.domElement.addEventListener('pointermove', event => {
   raycaster.setFromCamera(pointer, camera);
   if (!raycaster.ray.intersectPlane(dragPlane, dragPoint)) return;
   const delta = dragPoint.clone().sub(lastDragPoint);
+  draggedBlock.dragTarget.copy(dragPoint).add(draggedBlock.dragOffset);
   draggedBlock.body.wakeUp();
-  const impulseScale = 12;
+  const impulseScale = 22;
   draggedBlock.body.applyImpulse(new CANNON.Vec3(delta.x * impulseScale, 0, delta.z * impulseScale), draggedBlock.body.position);
-  draggedBlock.body.velocity.x = THREE.MathUtils.clamp(draggedBlock.body.velocity.x, -12, 12);
-  draggedBlock.body.velocity.z = THREE.MathUtils.clamp(draggedBlock.body.velocity.z, -12, 12);
+  draggedBlock.body.velocity.x = THREE.MathUtils.clamp(draggedBlock.body.velocity.x, -22, 22);
+  draggedBlock.body.velocity.z = THREE.MathUtils.clamp(draggedBlock.body.velocity.z, -22, 22);
   draggedBlock.body.angularVelocity.set(0, 0, 0);
   draggedBlock.bodyYaw -= delta.x * 0.012 + delta.z * 0.004;
   lastDragPoint.copy(dragPoint);
@@ -618,10 +634,31 @@ function syncIceToTerrain(block) {
   const halfHeight = 2.6;
   if (position.y < surface + halfHeight) {
     position.y = surface + halfHeight;
-    block.body.velocity.x *= 0.94;
-    block.body.velocity.z *= 0.94;
-    block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -5, 5);
-    block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -5, 5);
+    if (block.dragging && block.dragTarget) {
+      const targetDeltaX = block.dragTarget.x - position.x;
+      const targetDeltaZ = block.dragTarget.z - position.z;
+      const distance = Math.hypot(targetDeltaX, targetDeltaZ);
+
+      if (distance > 0.02) {
+        const desiredSpeed = Math.min(22, distance * 8);
+        const desiredVelocityX = targetDeltaX / distance * desiredSpeed;
+        const desiredVelocityZ = targetDeltaZ / distance * desiredSpeed;
+        block.body.velocity.x = THREE.MathUtils.lerp(block.body.velocity.x, desiredVelocityX, 0.38);
+        block.body.velocity.z = THREE.MathUtils.lerp(block.body.velocity.z, desiredVelocityZ, 0.38);
+        block.body.applyForce(new CANNON.Vec3(targetDeltaX * 18, 0, targetDeltaZ * 18), block.body.position);
+      } else {
+        block.body.velocity.x *= 0.72;
+        block.body.velocity.z *= 0.72;
+      }
+
+      block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -22, 22);
+      block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -22, 22);
+    } else {
+      block.body.velocity.x *= 0.94;
+      block.body.velocity.z *= 0.94;
+      block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -5, 5);
+      block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -5, 5);
+    }
     block.body.velocity.y = Math.max(0, block.body.velocity.y);
     block.body.angularVelocity.set(0, 0, 0);
 
@@ -648,7 +685,12 @@ function syncIceToTerrain(block) {
   block.visualRotation.z = THREE.MathUtils.lerp(block.visualRotation.z, targetSlopeZ, 0.035);
 
   block.mesh.position.set(position.x, position.y, position.z);
-  block.mesh.quaternion.setFromEuler(block.visualRotation.x, block.bodyYaw || 0, block.visualRotation.z, 'XYZ');
+  block.mesh.quaternion.setFromEuler(new THREE.Euler(
+    block.visualRotation.x,
+    block.bodyYaw || 0,
+    block.visualRotation.z,
+    'XYZ'
+ ));
 }
 
 const clock = new THREE.Clock();
