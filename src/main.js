@@ -8,8 +8,8 @@ const app = document.querySelector('#app');
 app.innerHTML = `
   <div class="launch-screen" id="launchScreen">
     <form class="seed-dialog" id="seedForm">
-      <h1>The Field of White</h1>
-      <p>Name a world and step into the snow.</p>
+      <h1>FloeForm: Penguin vs Duck</h1>
+      <p>type 9 emojis or letters and step into the snow.</p>
       <div class="seed-row">
         <input class="seed-input" id="seedInput" aria-label="Nine emoji seed" maxlength="27" autocomplete="off" />
         <button class="shuffle" id="shuffleSeed" type="button" title="Random seed" aria-label="Random seed">↻</button>
@@ -18,7 +18,7 @@ app.innerHTML = `
     </form>
   </div>
   <div class="hud" id="hud"><div class="seed-badge" id="seedBadge"></div></div>
-  <div class="help" id="help">Drag empty snow to look around · Drag an ice block to push it · Scroll to zoom</div>
+  <div class="help" id="help">WASD or left-drag to pan · Right-drag to rotate · Drag an ice block to push it · Scroll to zoom</div>
 `;
 
 const EMOJIS = ['❄️','🐧','🦆','🧊','⛸️','🏔️','🧤','🌨️','🌙','⭐','🦊','🐻','🦭','🧭','☃️','⛄','🎿','🛷','🌲','🏕️','🌌','🔭','🧊','❄️','🗻','☀️','🌙','🌟','🥶','🦭','🐋','🪨','🎐','🧘','⚓','🧶','🎲','🪁','🫧','🪶','🧪','🧭','🏔️','🌊','🪨','🧤','🧣','🎿','🛷','⛷️','🥾','🌨️','🌬️','🌧️','☁️','🌥️','🌤️','⛅','🌦️','🌕','🌖','🌗','🌘','🌑','🪐','🪶','❄️','⛄','🧊','🧿','🔮','💎','🌟','✨','🪄','🧭','🗺️','🏹','🪓','🪨','⛏️','🎣','🪢','🧵','🧶','🧸','🪆','🧩','🎲','🧮','🧷','🪡','🧺','🪣','🧯','🧰','🧪','🧫','🧬','🔬','🕯️','💡','🪔','🏮','🕰️','⏳','⌛','📡','🛰️','🚀','🛸','🛶','⛵','🚤','🛳️','⚓','🧭','🏔️','🗻','⛰️','🏕️','🏞️','🌄','🌅','🌌','🎑','🌠','🌈','🌊','💧','🫧','🧊','❄️','☃️','⛄','🧤','🧣','🥶','🦭','🐧','🐋','🦆','🦢','🐻','❄️','🌨️','🌬️','🌫️','☁️','🌥️','🌤️','☀️','🌙','🌟','⭐','🌠','✨','🎇','🎆','🧿','💎','🔮','🪩','🪄','🎐','🪁','🧭','🗺️','🧩','🎲','🪨','🏔️','🗻','⛰️','🏕️','🏞️','🌄','🌅','🌌','🌠','🌈','🌊','💧','🫧','🧊'];
@@ -52,8 +52,138 @@ document.querySelector('#shuffleSeed').addEventListener('click', () => {
 });
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#dce9ef');
-scene.fog = new THREE.FogExp2('#dce9ef', 0.0025);
+scene.background = new THREE.Color('#d9e7ed');
+scene.fog = new THREE.FogExp2('#d9e7ed', 0.00135);
+
+function createSnowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const context = canvas.getContext('2d');
+
+  context.fillStyle = '#edf4f5';
+  context.fillRect(0, 0, 1024, 1024);
+
+  let seed = 0x5f3759df;
+  const random = () => {
+    seed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    seed ^= seed + Math.imul(seed ^ (seed >>> 7), 61 | seed);
+    return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
+  };
+
+  for (let i = 0; i < 76000; i++) {
+    const x = random() * 1024;
+    const y = random() * 1024;
+    const tone = random();
+    if (tone > 0.985) {
+      context.fillStyle = random() > 0.66
+        ? 'rgba(255,238,180,.98)'
+        : random() > 0.33
+          ? 'rgba(133,190,218,.94)'
+          : 'rgba(83,145,178,.88)';
+      context.fillRect(x, y, 0.7 + random() * 1.2, 0.7 + random() * 1.2);
+    } else {
+      context.fillStyle = tone > 0.93
+        ? 'rgba(92,155,188,.82)'
+        : random() > 0.78
+          ? 'rgba(232,209,132,.58)'
+          : 'rgba(255,255,255,.42)';
+      context.fillRect(x, y, 0.35 + random() * 0.55, 0.35 + random() * 0.55);
+    }
+  }
+
+  context.globalCompositeOperation = 'screen';
+  for (let i = 0; i < 900; i++) {
+    const x = random() * 1024;
+    const y = random() * 1024;
+    const radius = 1 + random() * 4;
+    const glint = context.createRadialGradient(x, y, 0, x, y, radius);
+    glint.addColorStop(0, 'rgba(255,255,255,.95)');
+    glint.addColorStop(0.35, 'rgba(202,229,239,.62)');
+    glint.addColorStop(1, 'rgba(202,229,239,0)');
+    context.fillStyle = glint;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  context.globalCompositeOperation = 'source-over';
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 1);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 16;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const snowTexture = createSnowTexture();
+
+
+function createGlitterParticles() {
+  const positions = [];
+  const phases = [];
+  let seed = seedHash ^ 0x70f3f21f;
+  const random = () => {
+    seed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    seed ^= seed + Math.imul(seed ^ (seed >>> 7), 61 | seed);
+    return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
+  };
+
+  for (let i = 0; i < 8200; i++) {
+    const x = (random() - 0.5) * terrainSize * 7;
+    const z = (random() - 0.5) * terrainSize * 7;
+    positions.push(x, heightAt(x, z) + 0.32, z);
+    phases.push(random() * Math.PI * 2);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
+
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uMotion: { value: 0 },
+      uPixelRatio: { value: renderer.getPixelRatio() }
+    },
+    vertexShader: `
+      attribute float aPhase;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying float vSpark;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        float pulse = sin(uTime * 5.2 + aPhase);
+        float twinPulse = sin(uTime * 8.7 + aPhase * 1.7);
+        vSpark = smoothstep(0.62, 0.96, pulse) + smoothstep(0.88, 1.0, twinPulse) * 0.55;
+        gl_PointSize = (4.2 + vSpark * 10.5) * uPixelRatio * (80.0 / -mvPosition.z);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uMotion;
+      varying float vSpark;
+      void main() {
+        vec2 offset = gl_PointCoord - 0.5;
+        float distanceToCenter = length(offset);
+        float core = smoothstep(0.20, 0.02, distanceToCenter);
+        float rays = smoothstep(0.48, 0.0, abs(offset.x)) * smoothstep(0.08, 0.0, abs(offset.y));
+        rays += smoothstep(0.48, 0.0, abs(offset.y)) * smoothstep(0.08, 0.0, abs(offset.x));
+        float alpha = (core + rays * 2.15) * vSpark * uMotion;
+        gl_FragColor = vec4(0.92, 1.0, 1.0, alpha * 2.8);
+      }
+    `
+  });
+
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  scene.add(points);
+  return points;
+}
+
+let glitterParticles = null;
 
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 1000);
 camera.position.set(82, 72, 112);
@@ -70,42 +200,74 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = true;
 controls.enableZoom = true;
 controls.enableRotate = true;
+controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+controls.touches.ONE = THREE.TOUCH.PAN;
+controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
 controls.minDistance = 45;
 controls.maxDistance = 220;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.target.set(0, 6, 0);
 controls.update();
 
-scene.add(new THREE.HemisphereLight('#eff8ff', '#7d9296', 2.2));
-const sun = new THREE.DirectionalLight('#fff7d8', 3.1);
-sun.position.set(-90, 140, 55);
+let targetTerrainOffset = 6;
+controls.addEventListener('change', () => {
+  if (!terrainHeight) return;
+  const groundHeight = terrainHeight(controls.target.x, controls.target.z);
+  const desiredTargetY = groundHeight + targetTerrainOffset;
+  const correction = desiredTargetY - controls.target.y;
+  if (Math.abs(correction) > 0.001) {
+    controls.target.y += correction;
+    camera.position.y += correction;
+  }
+});
+
+const keyboardState = new Set();
+window.addEventListener('keydown', event => {
+  if (event.target instanceof HTMLInputElement) return;
+  const key = event.key.toLowerCase();
+  if (key === 'shift') keyboardState.add('shift');
+  if ('wsad'.includes(key)) {
+    keyboardState.add(key);
+    event.preventDefault();
+  }
+});
+window.addEventListener('keyup', event => keyboardState.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => keyboardState.clear());
+
+scene.add(new THREE.HemisphereLight('#eff8ff', '#9daeb1', 2.35));
+const sun = new THREE.DirectionalLight('#fff4d6', 3.4);
+sun.position.set(-120, 170, 85);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -130;
-sun.shadow.camera.right = 130;
-sun.shadow.camera.top = 130;
-sun.shadow.camera.bottom = -130;
-sun.shadow.camera.far = 300;
+sun.shadow.camera.left = -260;
+sun.shadow.camera.right = 260;
+sun.shadow.camera.top = 260;
+sun.shadow.camera.bottom = -260;
+sun.shadow.camera.far = 520;
 scene.add(sun);
 
 const physics = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
 physics.allowSleep = true;
 physics.defaultContactMaterial.friction = 0.22;
 
-let terrain;
 let terrainHeight;
-let terrainSize = 230;
-let terrainSegments = 150;
+let terrainSize = 256;
+let terrainSegments = 48;
 let worldSeed = '';
+let seedHash = 1779033703;
+const terrainChunks = new Map();
+let chunkUpdatePosition = new THREE.Vector2(Infinity, Infinity);
 const iceBlocks = [];
 const actors = [];
 
-function seededNoise(random, x, z) {
-  const lattice = Math.sin(x * 127.1 + z * 311.7 + random() * 0.0001) * 43758.5453;
-  return lattice - Math.floor(lattice);
+function hashGrid(seedHash, x, z) {
+  let hash = seedHash ^ Math.imul(x, 374761393) ^ Math.imul(z, 668265263);
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967295;
 }
 
-function smoothNoise(random, x, z, scale) {
+function smoothNoise(seedHash, x, z, scale) {
   const px = x / scale;
   const pz = z / scale;
   const ix = Math.floor(px);
@@ -114,20 +276,147 @@ function smoothNoise(random, x, z, scale) {
   const fz = pz - iz;
   const sx = fx * fx * (3 - 2 * fx);
   const sz = fz * fz * (3 - 2 * fz);
-  const a = seededNoise(random, ix, iz);
-  const b = seededNoise(random, ix + 1, iz);
-  const c = seededNoise(random, ix, iz + 1);
-  const d = seededNoise(random, ix + 1, iz + 1);
+  const a = hashGrid(seedHash, ix, iz);
+  const b = hashGrid(seedHash, ix + 1, iz);
+  const c = hashGrid(seedHash, ix, iz + 1);
+  const d = hashGrid(seedHash, ix + 1, iz + 1);
   return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a, b, sx), THREE.MathUtils.lerp(c, d, sx), sz);
+}
+
+function fbm(seed, x, z, baseScale, octaves = 5) {
+  let value = 0;
+  let amplitude = 0.5;
+  let frequency = 1;
+  let normalization = 0;
+  for (let octave = 0; octave < octaves; octave++) {
+    value += (smoothNoise(seed ^ (octave * 0x9e3779b1), x * frequency, z * frequency, baseScale) - 0.5) * amplitude;
+    normalization += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2;
+  }
+  return value / normalization;
+}
+
+function ridgeNoise(seed, x, z, scale) {
+  const noise = smoothNoise(seed, x, z, scale);
+  return 1 - Math.abs(noise * 2 - 1);
+}
+
+function heightAt(x, z) {
+  const continental = fbm(seedHash, x, z, 220, 5);
+  const rolling = fbm(seedHash ^ 0x68bc21eb, x + 71, z - 38, 72, 4);
+  const mountainMask = THREE.MathUtils.smoothstep(
+    smoothNoise(seedHash ^ 0x1b873593, x - 260, z + 180, 420) +
+      fbm(seedHash ^ 0xa24baedc, x, z, 180, 3) * 0.24,
+    0.43,
+    0.62
+  );
+  const ridge = ridgeNoise(seedHash ^ 0x48a7f2d1, x + 120, z - 90, 150);
+  const peaks = THREE.MathUtils.smoothstep(ridge, 0.48, 0.82);
+  const mountainDetail = fbm(seedHash ^ 0x85ebca6b, x - 31, z + 19, 38, 4);
+  const valleys = fbm(seedHash ^ 0x27d4eb2f, x + 220, z + 310, 110, 3);
+  const plateau = THREE.MathUtils.smoothstep(
+    smoothNoise(seedHash ^ 0x177a4ad5, x + 500, z - 400, 280),
+    0.52,
+    0.68
+  );
+
+  const base = continental * 11 + rolling * 5;
+  const mountains = mountainMask * (18 + peaks * peaks * 32 + mountainDetail * 9);
+  const plateauFields = plateau * 8;
+  const valleyCut = THREE.MathUtils.smoothstep(Math.abs(valleys), 0.02, 0.16) * -5;
+  const localGlacier = -7 * Math.exp(-((x + 72) ** 2 + (z - 48) ** 2) / 1400);
+
+  return base + mountains + plateauFields + valleyCut + localGlacier;
+}
+
+function createTerrainChunk(chunkX, chunkZ) {
+  const size = terrainSize;
+  const segments = terrainSegments;
+  const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  const positions = geometry.attributes.position;
+  const colors = new Float32Array(positions.count * 3);
+
+  for (let i = 0; i < positions.count; i++) {
+    const localX = positions.getX(i);
+    const localZ = positions.getZ(i);
+    const worldX = chunkX * size + localX;
+    const worldZ = chunkZ * size + localZ;
+    positions.setY(i, heightAt(worldX, worldZ));
+
+    const broadField = fbm(seedHash ^ 0x51d7ca8b, worldX + 520, worldZ - 310, 230, 4);
+    const poolField = smoothNoise(seedHash ^ 0x7c31d4cb, worldX - 180, worldZ + 430, 145);
+    const detailField = smoothNoise(seedHash ^ 0x5b7abf19, worldX + 90, worldZ - 760, 54);
+    const poolMask = THREE.MathUtils.smoothstep(poolField + broadField * 0.45 + detailField * 0.12, 0.57, 0.70);
+
+    let bloom = [1, 1, 1];
+    if (poolMask > 0.01) {
+      const paletteIndex = Math.floor(hashGrid(seedHash ^ 0x3ac52f1a, Math.floor(worldX / 190), Math.floor(worldZ / 190)) * 5);
+      const palettes = [
+        [54, 178, 196],
+        [72, 112, 220],
+        [88, 210, 180],
+        [123, 82, 190],
+        [236, 116, 184]
+      ];
+      const selected = palettes[Math.min(4, paletteIndex)];
+      bloom = selected.map(channel => 1 + (channel / 255 - 0.55) * poolMask * 0.55);
+    }
+
+    colors[i * 3] = bloom[0];
+    colors[i * 3 + 1] = bloom[1];
+    colors[i * 3 + 2] = bloom[2];
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+
+  const material = new THREE.MeshStandardMaterial({
+    color: '#edf4f5',
+    map: snowTexture,
+    vertexColors: true,
+    roughness: 0.68,
+    metalness: 0.12
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(chunkX * size, 0, chunkZ * size);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  scene.add(mesh);
+  terrainChunks.set(`${chunkX}:${chunkZ}`, mesh);
+}
+
+function updateTerrainChunks() {
+  const centerX = Math.round(chunkUpdatePosition.x / terrainSize);
+  const centerZ = Math.round(chunkUpdatePosition.y / terrainSize);
+  const radius = 3;
+
+  for (const [key, chunk] of terrainChunks) {
+    const [x, z] = key.split(':').map(Number);
+    if (Math.abs(x - centerX) > radius || Math.abs(z - centerZ) > radius) {
+      scene.remove(chunk);
+      chunk.geometry.dispose();
+      terrainChunks.delete(key);
+    }
+  }
+
+  for (let z = centerZ - radius; z <= centerZ + radius; z++) {
+    for (let x = centerX - radius; x <= centerX + radius; x++) {
+      const key = `${x}:${z}`;
+      if (!terrainChunks.has(key)) createTerrainChunk(x, z);
+    }
+  }
 }
 
 function createWorld(seed) {
   worldSeed = seed;
-  if (terrain) {
-    scene.remove(terrain);
-    terrain.geometry.dispose();
-    terrain.material.dispose();
+  for (const chunk of terrainChunks.values()) {
+    scene.remove(chunk);
+    chunk.geometry.dispose();
+    chunk.material.dispose();
   }
+  terrainChunks.clear();
   iceBlocks.splice(0).forEach(block => {
     scene.remove(block.mesh);
     block.mesh.geometry.dispose();
@@ -141,47 +430,16 @@ function createWorld(seed) {
   });
 
   const random = xmur3(seed);
-  const geometry = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegments, terrainSegments);
-  geometry.rotateX(-Math.PI / 2);
-  const positions = geometry.attributes.position;
-
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i);
-    const z = positions.getZ(i);
-    const broad = (smoothNoise(random, x, z, 58) - 0.5) * 13;
-    const detail = (smoothNoise(random, x + 31, z - 17, 18) - 0.5) * 5;
-    const ridge = Math.pow(Math.abs(Math.sin(x * 0.035 + z * 0.022)), 2) * 7;
-    const glacierDip = -8 * Math.exp(-((x + 72) ** 2 + (z - 48) ** 2) / 1100);
-    const edgeFalloff = Math.pow(Math.max(Math.abs(x), Math.abs(z)) / (terrainSize / 2), 7) * 18;
-    positions.setY(i, broad + detail + ridge + glacierDip - edgeFalloff);
+  seedHash = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    seedHash = Math.imul(seedHash ^ seed.charCodeAt(i), 3432918353);
   }
-  positions.needsUpdate = true;
-  geometry.computeVertexNormals();
 
-  terrainHeight = (x, z) => {
-    let closest = 0;
-    let distance = Infinity;
-    const pos = geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 8) {
-      const dx = pos.getX(i) - x;
-      const dz = pos.getZ(i) - z;
-      const next = dx * dx + dz * dz;
-      if (next < distance) { distance = next; closest = i; }
-    }
-    const xIndex = Math.max(0, Math.min(terrainSegments, Math.round((x + terrainSize / 2) / (terrainSize / terrainSegments))));
-    const zIndex = Math.max(0, Math.min(terrainSegments, Math.round((z + terrainSize / 2) / (terrainSize / terrainSegments))));
-    const index = zIndex * (terrainSegments + 1) + xIndex;
-    return pos.getY(index);
-  };
+  terrainHeight = heightAt;
+  chunkUpdatePosition.set(controls.target.x, controls.target.z);
+  updateTerrainChunks();
 
-  const material = new THREE.MeshStandardMaterial({
-    color: '#edf4f5', roughness: 0.88, metalness: 0,
-    vertexColors: false
-  });
-  terrain = new THREE.Mesh(geometry, material);
-  terrain.receiveShadow = true;
-  terrain.userData.worldObject = true;
-  scene.add(terrain);
+  if (!glitterParticles) glitterParticles = createGlitterParticles();
 
   addGlacier(random);
   addPits(random);
@@ -303,6 +561,8 @@ function updatePointer(event) {
   pointer.y = -(event.clientY / innerHeight) * 2 + 1;
 }
 
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+
 renderer.domElement.addEventListener('pointerdown', event => {
   updatePointer(event);
   raycaster.setFromCamera(pointer, camera);
@@ -348,19 +608,15 @@ function syncIceToTerrain(block) {
   if (position.y < surface + halfHeight) {
     position.y = surface + halfHeight;
     block.body.velocity.y = Math.max(0, block.body.velocity.y);
+    block.body.angularVelocity.x *= 0.78;
+    block.body.angularVelocity.z *= 0.78;
 
     const epsilon = 1;
     const gradientX = (terrainHeight(position.x + epsilon, position.z) - terrainHeight(position.x - epsilon, position.z)) / (epsilon * 2);
     const gradientZ = (terrainHeight(position.x, position.z + epsilon) - terrainHeight(position.x, position.z - epsilon)) / (epsilon * 2);
     if (!block.dragging && performance.now() > block.frozenUntil) {
-      block.body.applyForce(new CANNON.Vec3(-gradientX * 38, 0, -gradientZ * 38), block.body.position);
+      block.body.applyForce(new CANNON.Vec3(-gradientX * 18, 0, -gradientZ * 18), block.body.position);
     }
-  }
-
-  const distanceSquared = position.x * position.x + position.z * position.z;
-  if (distanceSquared > 130 * 130) {
-    position.x = THREE.MathUtils.clamp(position.x, -110, 110);
-    position.z = THREE.MathUtils.clamp(position.z, -110, 110);
   }
 
   block.mesh.position.set(position.x, position.y, position.z);
@@ -384,6 +640,55 @@ function animate() {
   }
 
   iceBlocks.forEach(syncIceToTerrain);
+
+  const chunkWorldX = controls.target.x;
+  const chunkWorldZ = controls.target.z;
+  const chunkDistance = chunkUpdatePosition.distanceTo(new THREE.Vector2(chunkWorldX, chunkWorldZ));
+  if (chunkDistance > terrainSize * 0.75) {
+    chunkUpdatePosition.set(chunkWorldX, chunkWorldZ);
+    updateTerrainChunks();
+  }
+
+  if (keyboardState.size && terrainHeight) {
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+    const movement = new THREE.Vector3();
+
+    if (keyboardState.has('w')) movement.add(forward);
+    if (keyboardState.has('s')) movement.sub(forward);
+    if (keyboardState.has('d')) movement.add(right);
+    if (keyboardState.has('a')) movement.sub(right);
+
+    if (movement.lengthSq() > 0) {
+      movement.normalize().multiplyScalar((keyboardState.has('shift') ? 95 : 48) * delta);
+      controls.target.add(movement);
+      camera.position.add(movement);
+      controls.target.y = terrainHeight(controls.target.x, controls.target.z) + targetTerrainOffset;
+      controls.update();
+    }
+  }
+
+  sun.position.set(controls.target.x - 120, 170, controls.target.z + 85);
+  sun.target.position.copy(controls.target);
+  scene.add(sun.target);
+
+  let cameraMotion = 0;
+  const movementTarget = controls.target.clone();
+  if (!animate.previousTarget) animate.previousTarget = movementTarget.clone();
+  cameraMotion = movementTarget.distanceTo(animate.previousTarget);
+  animate.previousTarget.copy(movementTarget);
+  if (!animate.lastCameraPosition) animate.lastCameraPosition = camera.position.clone();
+  cameraMotion = Math.max(cameraMotion, camera.position.distanceTo(animate.lastCameraPosition));
+  animate.lastCameraPosition.copy(camera.position);
+  animate.motionLevel = THREE.MathUtils.lerp(animate.motionLevel || 0, Math.min(cameraMotion * 18, 1), 0.16);
+
+  if (glitterParticles) {
+    glitterParticles.material.uniforms.uTime.value = clock.elapsedTime;
+    glitterParticles.material.uniforms.uMotion.value = animate.motionLevel;
+  }
 
   const elapsed = clock.elapsedTime;
   actors.forEach(actor => {
