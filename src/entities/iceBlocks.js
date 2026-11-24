@@ -2,18 +2,19 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { scene } from '../core/scene.js';
 import { physics } from '../core/physics.js';
-import { xmur3 } from '../utils/random.js';
 import { heightAt } from '../world/terrain.js';
 
 export const iceBlocks = [];
 
 export const DRAG_MAX_SPEED = 22;
 const HALF_SIZE = 2.6;
-const MAX_ICE_BLOCKS = 45;
-const SPAWN_INTERVAL_SECONDS = 8;
-
-let spawnRandom = xmur3('');
-let lastSpawnTime = 0;
+const UP_AXIS = new CANNON.Vec3(0, 1, 0);
+const STAPLE_GAP = 0.02;
+const POP_MS = 600;
+const IMPACT_SPEED = 1.5;
+const BLOCK_MASS = 5;
+const blockByBody = new WeakMap();
+const pendingCollisions = [];
 
 export function makeIceBlock(x, z, random) {
   const geometry = new THREE.BoxGeometry(5.2, 5.2, 5.2);
@@ -37,6 +38,7 @@ export function makeIceBlock(x, z, random) {
   mesh.receiveShadow = true;
   scene.add(mesh);
 
+  const bodyYaw = random() * Math.PI * 2;
   const body = new CANNON.Body({
     mass: 5,
     shape: new CANNON.Box(new CANNON.Vec3(HALF_SIZE, HALF_SIZE, HALF_SIZE)),
@@ -44,8 +46,16 @@ export function makeIceBlock(x, z, random) {
     linearDamping: 0.82,
     angularDamping: 0.94
   });
+  body.angularFactor.set(0, 0, 0);
+  body.quaternion.setFromAxisAngle(UP_AXIS, bodyYaw);
   physics.addBody(body);
-  return { mesh, body, dragging: false, dragTarget: null, dragOffset: null, frozenUntil: performance.now() + 800, bodyYaw: random() * Math.PI * 2 };
+  const block = { mesh, body, dragging: false, dragTarget: null, dragOffset: null, userDragging: false, buildOwner: null, frozenUntil: performance.now() + 800, bodyYaw, stacked: false, parent: null, children: [], offset: null, popFrom: null, popStart: null, placedSlot: null };
+  blockByBody.set(body, block);
+  body.addEventListener('collide', event => {
+    const struck = blockByBody.get(event.body);
+    if (struck && body.velocity.length() >= IMPACT_SPEED) pendingCollisions.push([block, struck]);
+  });
+  return block;
 }
 
 export function addIceBlocks(random) {
@@ -54,29 +64,118 @@ export function addIceBlocks(random) {
     const radius = 18 + random() * 78;
     iceBlocks.push(makeIceBlock(Math.cos(angle) * radius, Math.sin(angle) * radius, random));
   }
+  for (let i = 0; i < 3; i++) {
+    const angle = random() * Math.PI * 2;
+    const radius = 30 + random() * 70;
+    buildStartingTower(Math.cos(angle) * radius, Math.sin(angle) * radius, 2 + Math.floor(random() * 3), random);
+  }
+}
+
+// Pre-built stacks that the player can topple.
+function buildStartingTower(x, z, count, random) {
+  const base = makeIceBlock(x, z, random);
+  base.placedSlot = 'starting';
+  anchorBlock(base);
+  iceBlocks.push(base);
+  for (let i = 1; i < count; i++) {
+    const block = makeIceBlock(x, z, random);
+    iceBlocks.push(block);
+    stapleBlock(block, base, (random() - 0.5) * 0.8, (random() - 0.5) * 0.8, false);
+  }
+}
+
+// Fixes a block's orientation so tower members keep their yaw and are not reset.
+export function anchorBlock(block) {
+  block.body.quaternion.setFromAxisAngle(UP_AXIS, block.bodyYaw);
+  block.stacked = true;
+}
+
+// Returns the highest block in the column that starts at `block`.
+function topOf(block) {
+  let top = block;
+  while (top.children.length) top = top.children[top.children.length - 1];
+  return top;
+}
+
+function setPhysicsEnabled(block, enabled) {
+  const body = block.body;
+  body.type = enabled ? CANNON.Body.DYNAMIC : CANNON.Body.KINEMATIC;
+  body.mass = enabled ? BLOCK_MASS : 0;
+  body.updateMassProperties();
+  body.velocity.set(0, 0, 0);
+  body.angularVelocity.set(0, 0, 0);
+  if (enabled) body.wakeUp();
+}
+
+// Places a stapled block at its offset above its parent, easing in while popping.
+function poseStapled(block) {
+  const parentBody = block.parent.body;
+  const target = parentBody.position.vadd(parentBody.quaternion.vmult(block.offset));
+  let x = target.x;
+  let y = target.y;
+  let z = target.z;
+  if (block.popStart) {
+    const t = Math.min(1, (performance.now() - block.popStart) / POP_MS);
+    const eased = 1 - (1 - t) * (1 - t);
+    x = block.popFrom.x + (target.x - block.popFrom.x) * eased;
+    y = block.popFrom.y + (target.y - block.popFrom.y) * eased;
+    z = block.popFrom.z + (target.z - block.popFrom.z) * eased;
+  }
+  block.body.position.set(x, y, z);
+  const q = parentBody.quaternion;
+  block.body.quaternion.set(q.x, q.y, q.z, q.w);
+  block.body.velocity.set(0, 0, 0);
+  block.body.angularVelocity.set(0, 0, 0);
+}
+
+// Kinematically fixes a block on top of the column under `parent`, with an optional pop.
+export function stapleBlock(block, parent, offsetX, offsetZ, pop = true) {
+  const top = topOf(parent);
+  block.parent = top;
+  top.children.push(block);
+  block.offset = new CANNON.Vec3(offsetX, HALF_SIZE * 2 + STAPLE_GAP, offsetZ);
+  block.dragging = false;
+  block.dragTarget = null;
+  block.dragSpeed = null;
+  block.buildOwner = null;
+  block.stacked = true;
+  block.popFrom = block.body.position.clone();
+  block.popStart = pop ? performance.now() : null;
+  setPhysicsEnabled(block, false);
+  poseStapled(block);
+}
+
+// Hands physics back to a touched block and everything stapled on it.
+export function touchBlock(block) {
+  if (block.parent) {
+    block.parent.children = block.parent.children.filter(child => child !== block);
+    block.parent = null;
+    block.popStart = null;
+    block.placedSlot = null;
+    setPhysicsEnabled(block, true);
+  }
+  releaseChildren(block);
+}
+
+function releaseChildren(block) {
+  for (const child of block.children) {
+    child.parent = null;
+    child.popStart = null;
+    child.placedSlot = null;
+    setPhysicsEnabled(child, true);
+    releaseChildren(child);
+  }
+  block.children = [];
 }
 
 export function clearIceBlocks() {
+  pendingCollisions.length = 0;
   iceBlocks.splice(0).forEach(block => {
     scene.remove(block.mesh);
     block.mesh.geometry.dispose();
     block.mesh.material.dispose();
     physics.removeBody(block.body);
   });
-}
-
-export function resetGlacierSpawner(seed, elapsedTime) {
-  spawnRandom = xmur3(seed);
-  lastSpawnTime = elapsedTime;
-}
-
-// The glacier slowly calves new blocks while the game runs.
-export function spawnGlacierBlockIfDue(elapsedTime) {
-  if (elapsedTime - lastSpawnTime <= SPAWN_INTERVAL_SECONDS || iceBlocks.length >= MAX_ICE_BLOCKS) return;
-  const x = -58 + spawnRandom() * 12;
-  const z = 48 + (spawnRandom() - 0.5) * 18;
-  iceBlocks.push(makeIceBlock(x, z, spawnRandom));
-  lastSpawnTime = elapsedTime;
 }
 
 // Pins a block to the terrain surface and applies drag steering or slope slide.
@@ -90,8 +189,9 @@ function syncIceToTerrain(block) {
       const targetDeltaZ = block.dragTarget.z - position.z;
       const distance = Math.hypot(targetDeltaX, targetDeltaZ);
 
+      const maxSpeed = block.dragSpeed ?? DRAG_MAX_SPEED;
       if (distance > 0.02) {
-        const desiredSpeed = Math.min(DRAG_MAX_SPEED, distance * 8);
+        const desiredSpeed = Math.min(maxSpeed, distance * 8);
         const desiredVelocityX = targetDeltaX / distance * desiredSpeed;
         const desiredVelocityZ = targetDeltaZ / distance * desiredSpeed;
         block.body.velocity.x = THREE.MathUtils.lerp(block.body.velocity.x, desiredVelocityX, 0.38);
@@ -102,8 +202,8 @@ function syncIceToTerrain(block) {
         block.body.velocity.z *= 0.72;
       }
 
-      block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -DRAG_MAX_SPEED, DRAG_MAX_SPEED);
-      block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -DRAG_MAX_SPEED, DRAG_MAX_SPEED);
+      block.body.velocity.x = THREE.MathUtils.clamp(block.body.velocity.x, -maxSpeed, maxSpeed);
+      block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -maxSpeed, maxSpeed);
     } else {
       block.body.velocity.x *= 0.94;
       block.body.velocity.z *= 0.94;
@@ -111,17 +211,15 @@ function syncIceToTerrain(block) {
       block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -5, 5);
     }
     block.body.velocity.y = Math.max(0, block.body.velocity.y);
-    block.body.angularVelocity.set(0, 0, 0);
+    if (!block.stacked) block.body.angularVelocity.set(0, 0, 0);
 
     const epsilon = 1;
     const gradientX = (heightAt(position.x + epsilon, position.z) - heightAt(position.x - epsilon, position.z)) / (epsilon * 2);
     const gradientZ = (heightAt(position.x, position.z + epsilon) - heightAt(position.x, position.z - epsilon)) / (epsilon * 2);
-    if (!block.dragging && performance.now() > block.frozenUntil) {
+    if (!block.dragging && !block.placedSlot && performance.now() > block.frozenUntil) {
       block.body.applyForce(new CANNON.Vec3(-gradientX * 7, 0, -gradientZ * 7), block.body.position);
     }
   }
-
-  block.body.quaternion.set(0, 0, 0, 1);
 
   const epsilon = 1.5;
   const gradientX = (heightAt(position.x + epsilon, position.z) - heightAt(position.x - epsilon, position.z)) / (epsilon * 2);
@@ -135,15 +233,61 @@ function syncIceToTerrain(block) {
   block.visualRotation.x = THREE.MathUtils.lerp(block.visualRotation.x, targetSlopeX, 0.035);
   block.visualRotation.z = THREE.MathUtils.lerp(block.visualRotation.z, targetSlopeZ, 0.035);
 
-  block.mesh.position.set(position.x, position.y, position.z);
-  block.mesh.quaternion.setFromEuler(new THREE.Euler(
-    block.visualRotation.x,
-    block.bodyYaw || 0,
-    block.visualRotation.z,
-    'XYZ'
-  ));
+  applyMesh(block);
+}
+
+function applyMesh(block) {
+  const position = block.body.position;
+  let popScale = 1;
+  let bounce = 0;
+  if (block.popStart) {
+    const t = (performance.now() - block.popStart) / 600;
+    if (t >= 1) {
+      block.popStart = null;
+    } else {
+      popScale = 1 + 0.07 * Math.sin(Math.PI * t);
+      bounce = 0.45 * Math.sin(Math.PI * 2 * t) * (1 - t);
+    }
+  }
+  block.mesh.scale.setScalar(popScale);
+  block.mesh.position.set(position.x, position.y + bounce, position.z);
+  if (block.stacked) {
+    const q = block.body.quaternion;
+    block.mesh.quaternion.set(q.x, q.y, q.z, q.w);
+  } else {
+    block.mesh.quaternion.setFromEuler(new THREE.Euler(
+      block.visualRotation.x,
+      block.bodyYaw || 0,
+      block.visualRotation.z,
+      'XYZ'
+    ));
+  }
+}
+
+// Stapling happens here, after the physics step, so no body is moved mid-step.
+function processCollisions() {
+  for (const [mover, struck] of pendingCollisions) {
+    if (mover.parent || mover.children.length || mover.placedSlot || mover.userDragging) continue;
+    if (performance.now() < mover.frozenUntil) continue;
+    stapleBlock(mover, struck, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, true);
+  }
+  pendingCollisions.length = 0;
+}
+
+function propagate(block) {
+  for (const child of block.children) {
+    poseStapled(child);
+    applyMesh(child);
+    propagate(child);
+  }
 }
 
 export function updateIceBlocks() {
-  iceBlocks.forEach(syncIceToTerrain);
+  processCollisions();
+  for (const block of iceBlocks) {
+    if (!block.parent) syncIceToTerrain(block);
+  }
+  for (const block of iceBlocks) {
+    if (!block.parent) propagate(block);
+  }
 }

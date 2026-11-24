@@ -6,16 +6,16 @@ export function mountLaunchScreen(app, onLaunch) {
   <div class="launch-screen" id="launchScreen">
     <form class="seed-dialog" id="seedForm">
       <h1>FloeForm: Penguin vs Duck</h1>
-      <p>type 9 emojis or letters and step into the snow.</p>
+      <p>type 3 emojis or letters and step into the snow.</p>
       <div class="seed-row">
-        <input class="seed-input" id="seedInput" aria-label="Nine emoji seed" maxlength="27" autocomplete="off" />
+        <input class="seed-input" id="seedInput" aria-label="Three emoji seed" maxlength="9" autocomplete="off" />
         <button class="shuffle" id="shuffleSeed" type="button" title="Random seed" aria-label="Random seed">↻</button>
       </div>
       <button class="launch-button" type="submit">Launch world</button>
     </form>
   </div>
   <div class="hud" id="hud"><div class="seed-badge" id="seedBadge"></div></div>
-  <div class="help" id="help">WASD or left-drag to pan · Right-drag to rotate · Drag an ice block to push it · Scroll to zoom</div>
+  <div class="help" id="help">WASD or left-drag to pan · Right-drag to rotate · Move the mouse over an ice block to push it · Scroll to zoom</div>
 `;
 
   const seedInput = app.querySelector('#seedInput');

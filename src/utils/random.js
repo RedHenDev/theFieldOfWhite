@@ -32,7 +32,7 @@ export function hashSeed(seed) {
 }
 
 export function randomEmojiSeed() {
-  const values = new Uint32Array(9);
+  const values = new Uint32Array(3);
   crypto.getRandomValues(values);
   return Array.from(values, value => EMOJIS[value % EMOJIS.length]).join('');
 }

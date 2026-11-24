@@ -1,8 +1,8 @@
 import { controls } from '../core/scene.js';
-import { addActors, clearActors } from '../entities/actors.js';
+import { configureActorWorld } from '../entities/actors.js';
 import { addIceBlocks, clearIceBlocks } from '../entities/iceBlocks.js';
 import { xmur3 } from '../utils/random.js';
-import { addGlacier, addPits } from './features.js';
+import { addGlacier } from './features.js';
 import { ensureGlitterParticles } from './glitter.js';
 import { clearTerrain, rebuildTerrainAround, setTerrainSeed } from './terrain.js';
 
@@ -10,7 +10,7 @@ import { clearTerrain, rebuildTerrainAround, setTerrainSeed } from './terrain.js
 export function createWorld(seed) {
   clearTerrain();
   clearIceBlocks();
-  clearActors();
+  configureActorWorld(seed);
 
   const random = xmur3(seed);
   setTerrainSeed(seed);
@@ -19,7 +19,5 @@ export function createWorld(seed) {
   ensureGlitterParticles();
 
   addGlacier(random);
-  addPits(random);
-  addActors(random);
   addIceBlocks(random);
 }

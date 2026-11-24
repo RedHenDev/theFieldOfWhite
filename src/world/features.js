@@ -22,19 +22,3 @@ export function addGlacier(random) {
     iceBlocks.push(makeIceBlock(-55 + random() * 16, 62 - random() * 28, random));
   }
 }
-
-export function addPits(random) {
-  for (let i = 0; i < 4; i++) {
-    const angle = random() * Math.PI * 2;
-    const radius = 45 + random() * 42;
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
-    const pit = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.5, 7.5, 3.5, 24),
-      new THREE.MeshStandardMaterial({ color: '#406776', roughness: 0.72 })
-    );
-    pit.position.set(x, heightAt(x, z) - 1.2, z);
-    pit.receiveShadow = true;
-    scene.add(pit);
-  }
-}
