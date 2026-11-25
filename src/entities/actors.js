@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { scene } from '../core/scene.js';
+import { camera, scene } from '../core/scene.js';
 import { iceBlocks, makeIceBlock, anchorBlock } from './iceBlocks.js';
 import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
+import { resetDucks, updateDucks } from './ducks.js';
+import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
 const STREAM_RADIUS = 3;
@@ -10,6 +12,16 @@ const STREAM_UNLOAD_RADIUS = 5;
 const SPRITE_POOL_LIMIT = 300;
 
 const actorPool = [];
+const penguinTexture = new THREE.TextureLoader().load(penguinWalkUrl, texture => {
+  for (const { mesh, active } of actorPool) {
+    mesh.material.map.image = texture.image;
+    mesh.material.map.needsUpdate = true;
+    mesh.visible = active;
+  }
+});
+penguinTexture.colorSpace = THREE.SRGBColorSpace;
+penguinTexture.magFilter = THREE.NearestFilter;
+penguinTexture.minFilter = THREE.NearestFilter;
 const activeActors = [];
 const activeCells = new Map();
 const colonySnapshots = new Map();
@@ -30,16 +42,8 @@ const TOWER_TOLERANCE = 6;
 let worldSeedHash = 1779033703;
 
 function makePenguinSprite() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext('2d');
-  context.font = '96px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText('🐧', 64, 68);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const texture = penguinTexture.clone();
+  texture.repeat.set(0.25, 1);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(7.5, 7.5, 1);
@@ -53,11 +57,12 @@ function acquirePenguinSprite() {
   if (mesh) {
     const pooled = actorPool.find(item => item.mesh === mesh);
     pooled.active = true;
-    mesh.visible = true;
+    mesh.visible = Boolean(penguinTexture.image);
     return mesh;
   }
   if (actorPool.length >= SPRITE_POOL_LIMIT) return null;
   const newMesh = makePenguinSprite();
+  newMesh.visible = Boolean(penguinTexture.image);
   actorPool.push({ mesh: newMesh, active: true });
   return newMesh;
 }
@@ -277,6 +282,7 @@ export function configureActorWorld(seed) {
   clearActors();
   worldSeedHash = hashSeed(seed);
   colonySnapshots.clear();
+  resetDucks(seed);
 }
 
 export function clearActors() {
@@ -306,6 +312,18 @@ function releaseHaul(state) {
   state.carry = null;
   state.slot = null;
   state.haulStage = null;
+}
+
+function disruptPenguin(state, duck, elapsedTime) {
+  releaseHaul(state);
+  const dx = state.x - duck.x;
+  const dz = state.z - duck.z;
+  const distance = Math.hypot(dx, dz) || 1;
+  state.targetX = state.x + dx / distance * 15;
+  state.targetZ = state.z + dz / distance * 15;
+  state.activity = 'fleeing';
+  state.duckDisturbedUntil = elapsedTime + 4;
+  state.nextDecision = state.duckDisturbedUntil;
 }
 
 // A block that popped onto its tower joins it; any other pop is left to the physics.
@@ -451,7 +469,9 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
   for (const state of activeActors) {
     if (!state.mesh) continue;
 
-    if (state.role === 'worker' && colonySites.has(state.key)) {
+    if (elapsedTime < state.duckDisturbedUntil) {
+      state.activity = 'fleeing';
+    } else if (state.role === 'worker' && colonySites.has(state.key)) {
       updateHaul(state, elapsedTime);
     } else if (elapsedTime >= state.nextDecision) {
       state.nextDecision = elapsedTime + 3 + state.phase % 6;
@@ -469,7 +489,8 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const deltaX = state.targetX - state.x;
     const deltaZ = state.targetZ - state.z;
     const distance = Math.hypot(deltaX, deltaZ);
-    if (distance > 0.05 && state.activity !== 'resting') {
+    const moving = distance > 0.05 && state.activity !== 'resting';
+    if (moving) {
       const speed = state.carry ? HAUL_SPEED : state.speed;
       const movement = speed * delta;
       state.x += (deltaX / distance) * Math.min(movement, distance);
@@ -477,9 +498,17 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
       state.heading = Math.atan2(deltaX, deltaZ);
     }
 
+    const cameraRight = camera.matrixWorld.elements;
+    const facingRight = Math.sin(state.heading) * cameraRight[0] + Math.cos(state.heading) * cameraRight[2] >= 0;
+    const frame = moving ? Math.floor(elapsedTime * 6 + state.phase) % 4 : 0;
+    const texture = state.mesh.material.map;
+    texture.repeat.x = facingRight ? 0.25 : -0.25;
+    texture.offset.x = (frame + (facingRight ? 0 : 1)) * 0.25;
+
     state.mesh.position.x = state.x;
     state.mesh.position.z = state.z;
     state.mesh.position.y = heightAt(state.x, state.z) + 5.2 + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
   }
+  updateDucks(elapsedTime, delta, cameraX, cameraZ, activeActors, disruptPenguin);
 }
 

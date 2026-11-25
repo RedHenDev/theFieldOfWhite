@@ -23,10 +23,12 @@ This prototype uses emoji sprites for penguins and ducks; the terrain is procedu
 
 ## Future Ideas
 
-1 use arrow keys in addition to wsad
+0 use arrow keys in addition to wsad
 
-2 broader penguin behaviour, migration, seasonal activity, and social encounters
+0 broader penguin behaviour, migration, seasonal activity, and social encounters
 
-3 named terrain regions and region-aware colony discovery
+0 named terrain regions and region-aware colony discovery. Map page?
 
-5 terrain co-ordinate system. Perhaps using names of areas procedurally, rather than just numbers.
+0 terrain co-ordinate system. Perhaps using names of areas procedurally, rather than just numbers.
+
+0 issue with tower physics -- toppling and 'insta spring' via user interactions.

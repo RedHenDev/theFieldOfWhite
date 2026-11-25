@@ -3,7 +3,14 @@ import { camera, controls } from '../core/scene.js';
 import { heightAt } from '../world/terrain.js';
 
 const TARGET_TERRAIN_OFFSET = 6;
+const PAN_KEYS = ['w', 'a', 's', 'd'];
+const ARROW_ALIASES = { arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
 const keyboardState = new Set();
+
+function normalizeKey(event) {
+  const key = event.key.toLowerCase();
+  return ARROW_ALIASES[key] ?? key;
+}
 
 export function initCameraControls() {
   // Keeps the orbit target hovering a fixed height above the ground.
@@ -18,14 +25,14 @@ export function initCameraControls() {
 
   window.addEventListener('keydown', event => {
     if (event.target instanceof HTMLInputElement) return;
-    const key = event.key.toLowerCase();
+    const key = normalizeKey(event);
     if (key === 'shift') keyboardState.add('shift');
-    if ('wsad'.includes(key)) {
+    if (PAN_KEYS.includes(key)) {
       keyboardState.add(key);
       event.preventDefault();
     }
   });
-  window.addEventListener('keyup', event => keyboardState.delete(event.key.toLowerCase()));
+  window.addEventListener('keyup', event => keyboardState.delete(normalizeKey(event)));
   window.addEventListener('blur', () => keyboardState.clear());
 }
 

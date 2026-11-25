@@ -10,10 +10,23 @@ const hitNormal = new THREE.Vector3();
 const localHit = new THREE.Vector3();
 const toCamera = new THREE.Vector3();
 const enteredEdgeNormal = new THREE.Vector3();
+const MOUSE_FORCE_PER_SPEED = 1.5;
+const MIN_DRAG_FORCE = 0.5;
+const MAX_DRAG_FORCE = 4;
 let pushedBlock = null;
 let latchedPushTarget = null;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let lastPointerTime = 0;
+let pointerSpeed = 0;
 
 function updatePointer(event) {
+  const now = performance.now();
+  const elapsed = Math.max(1, now - lastPointerTime);
+  pointerSpeed = Math.hypot(event.clientX - lastPointerX, event.clientY - lastPointerY) / elapsed;
+  lastPointerX = event.clientX;
+  lastPointerY = event.clientY;
+  lastPointerTime = now;
   pointer.x = (event.clientX / innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / innerHeight) * 2 + 1;
 }
@@ -40,7 +53,10 @@ export function initDragControls() {
       latchedPushTarget = null;
     }
 
-    if (hoveredBlock && !hoveredBlock.userDragging) touchBlock(hoveredBlock);
+    if (hoveredBlock && !hoveredBlock.userDragging) {
+      touchBlock(hoveredBlock);
+      hoveredBlock.dragForce = THREE.MathUtils.clamp(pointerSpeed * MOUSE_FORCE_PER_SPEED, MIN_DRAG_FORCE, MAX_DRAG_FORCE);
+    }
 
     pushedBlock = hoveredBlock;
     if (!pushedBlock) return;
@@ -64,7 +80,7 @@ export function initDragControls() {
 
     pushDirection.set(0, 0, 0);
     if (Math.abs(hitNormal.y) > 0.55) {
-      localHit.copy(hit.point).sub(pushedBlock.mesh.position);
+      localHit.copy(hit.point);
       pushedBlock.mesh.worldToLocal(localHit);
 
       toCamera.copy(camera.position).sub(pushedBlock.mesh.position);

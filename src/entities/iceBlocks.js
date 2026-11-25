@@ -196,7 +196,8 @@ function syncIceToTerrain(block) {
         const desiredVelocityZ = targetDeltaZ / distance * desiredSpeed;
         block.body.velocity.x = THREE.MathUtils.lerp(block.body.velocity.x, desiredVelocityX, 0.38);
         block.body.velocity.z = THREE.MathUtils.lerp(block.body.velocity.z, desiredVelocityZ, 0.38);
-        block.body.applyForce(new CANNON.Vec3(targetDeltaX * 18, 0, targetDeltaZ * 18), block.body.position);
+        const forceScale = block.dragForce ?? 1;
+        block.body.applyForce(new CANNON.Vec3(targetDeltaX * 18 * forceScale, 0, targetDeltaZ * 18 * forceScale), block.body.position);
       } else {
         block.body.velocity.x *= 0.72;
         block.body.velocity.z *= 0.72;
