@@ -89,7 +89,8 @@ function buildStartingTower(x, z, count, random) {
 }
 
 // Fixes a block's orientation so tower members keep their yaw and are not reset.
-export function anchorBlock(block) {
+export function anchorBlock(block, yaw = block.bodyYaw) {
+  block.bodyYaw = yaw;
   block.body.quaternion.setFromAxisAngle(UP_AXIS, block.bodyYaw);
   block.stacked = true;
 }
@@ -134,11 +135,11 @@ function poseStapled(block) {
 }
 
 // Kinematically fixes a block on top of the column under `parent`, with an optional pop.
-export function stapleBlock(block, parent, offsetX, offsetZ, pop = true) {
-  const top = topOf(parent);
+export function stapleBlock(block, parent, offsetX, offsetZ, pop = true, offsetY = HALF_SIZE * 2, attachToTop = true) {
+  const top = attachToTop ? topOf(parent) : parent;
   block.parent = top;
   top.children.push(block);
-  block.offset = new CANNON.Vec3(offsetX, HALF_SIZE * 2 + STAPLE_GAP, offsetZ);
+  block.offset = new CANNON.Vec3(offsetX, offsetY + STAPLE_GAP, offsetZ);
   block.dragging = false;
   block.dragTarget = null;
   block.dragSpeed = null;
@@ -316,7 +317,7 @@ function applyMesh(block) {
 function processCollisions() {
   for (const [mover, struck] of pendingCollisions) {
     if (mover.collapsing || struck.collapsing) continue;
-    if (mover.parent || mover.children.length || mover.placedSlot || mover.userDragging) continue;
+    if (mover.parent || mover.children.length || mover.placedSlot || mover.userDragging || mover.buildOwner) continue;
     if (struck.releasing || struck.userDragging || performance.now() < (struck.releaseLockUntil ?? 0)) continue;
     if (performance.now() < mover.frozenUntil) continue;
     stapleBlock(mover, struck, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, true);

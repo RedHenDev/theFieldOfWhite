@@ -35,10 +35,79 @@ const PILE_TARGET = 4;
 const CALVE_SECONDS = 9;
 const PILE_DISTANCE = 34;
 const BLOCK_SIZE = 5.2;
-const FOUNDATION_HEIGHT = 2;
 const BASE_REACH = 2.5;
-const TOWER_TOLERANCE = 6;
 let worldSeedHash = 1779033703;
+
+function makeBlueprint(name, coordinates) {
+  const unique = [...new Map(coordinates.map(cell => [cell.join(':'), cell])).values()];
+  const nodes = [{ x: unique[0][0], y: unique[0][1], z: unique[0][2], parent: -1 }];
+  const remaining = unique.slice(1);
+  while (remaining.length) {
+    const index = remaining.findIndex(([x, y, z]) => nodes.some(node => Math.abs(node.x - x) + Math.abs(node.y - y) + Math.abs(node.z - z) === 1));
+    if (index < 0) throw new Error(`Disconnected penguin build blueprint: ${name}`);
+    const [x, y, z] = remaining.splice(index, 1)[0];
+    const parent = nodes.findIndex(node => Math.abs(node.x - x) + Math.abs(node.y - y) + Math.abs(node.z - z) === 1);
+    nodes.push({ x, y, z, parent });
+  }
+  return { name, nodes };
+}
+
+const BUILD_BLUEPRINTS = [
+  makeBlueprint('tower', [[0, 0, 0], [0, 1, 0], [0, 2, 0]]),
+  makeBlueprint('pavilion', [
+    ...[-1, 1].flatMap(x => [-1, 1].flatMap(z => [[x, 0, z], [x, 1, z]])),
+    ...[-1, 0, 1].flatMap(x => [-1, 0, 1].filter(z => Math.abs(x) === 1 || Math.abs(z) === 1).map(z => [x, 2, z]))
+  ]),
+  makeBlueprint('L wall', [
+    ...[0, 1, 2, 3].flatMap(x => [[x, 0, 0], [x, 1, 0]]),
+    [0, 0, 1], [0, 0, 2]
+  ]),
+  makeBlueprint('arch', [
+    ...[-1, 1].flatMap(x => [[x, 0, 0], [x, 1, 0]]),
+    [-1, 2, 0], [0, 2, 0], [1, 2, 0]
+  ]),
+  makeBlueprint('stair', [[0, 0, 0], [0, 1, 0], [0, 2, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0]]),
+  makeBlueprint('zigzag', [
+    [0, 0, 0], [1, 0, 0], [1, 0, 1], [2, 0, 1], [2, 0, 2], [3, 0, 2],
+    [0, 1, 0], [2, 1, 1], [3, 1, 2]
+  ]),
+  makeBlueprint('H hall', [
+    ...[-1, 1].flatMap(x => [[x, 0, 0], [x, 1, 0], [x, 2, 0]]),
+    [0, 1, 0]
+  ]),
+  makeBlueprint('ring fort', [
+    ...[-1, 0, 1].flatMap(x => [-1, 0, 1].filter(z => Math.abs(x) === 1 || Math.abs(z) === 1).map(z => [x, 0, z])),
+    [-1, 1, -1], [0, 1, -1], [1, 1, -1]
+  ]),
+  makeBlueprint('T wall', [
+    ...[-2, -1, 0, 1, 2].map(x => [x, 0, 0]),
+    [-1, 1, 0], [0, 1, 0], [1, 1, 0],
+    [0, 0, 1], [0, 0, 2]
+  ])
+];
+
+function showcaseIndex(cellX, cellZ) {
+  if (Math.abs(cellX) > 1 || Math.abs(cellZ) > 1) return -1;
+  return (cellZ + 1) * 3 + cellX + 1;
+}
+
+function makeBuildSlots(originX, originZ, yaw, blueprintIndex) {
+  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  const slots = [];
+  for (const node of BUILD_BLUEPRINTS[blueprintIndex].nodes) {
+    const offset = new THREE.Vector3(node.x * BLOCK_SIZE, 0, node.z * BLOCK_SIZE).applyQuaternion(rotation);
+    slots.push({
+      x: originX + offset.x,
+      z: originZ + offset.z,
+      y: heightAt(originX, originZ) + BLOCK_SIZE / 2 + node.y * BLOCK_SIZE,
+      grid: node,
+      parent: node.parent < 0 ? null : slots[node.parent],
+      claimedBy: null,
+      block: null
+    });
+  }
+  return slots;
+}
 
 function makePenguinSprite() {
   const texture = penguinTexture.clone();
@@ -93,7 +162,21 @@ function generateCell(cellX, cellZ) {
   const cellCenterZ = cellZ * ACTOR_CELL_SIZE;
 
   const colonyChance = random();
-  if (colonyChance < 0.06) {
+  if (showcaseIndex(cellX, cellZ) >= 0) {
+    const colonySize = 9 + Math.floor(random() * 5);
+    const colonyX = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.3;
+    const colonyZ = cellCenterZ + (random() - 0.5) * ACTOR_CELL_SIZE * 0.3;
+    const layoutRoll = random();
+    const layout = layoutRoll > 0.66 ? 'ring' : layoutRoll > 0.33 ? 'line' : 'arc';
+
+    for (let i = 0; i < colonySize; i++) {
+      const angle = (i / colonySize) * Math.PI * 2;
+      const radius = 7 + random() * 8;
+      const offsetX = layout === 'line' ? (i - colonySize / 2) * 4.5 : Math.cos(angle) * radius;
+      const offsetZ = layout === 'line' ? (random() - 0.5) * 5 : Math.sin(angle) * radius;
+      states.push(makeActorState(colonyX + offsetX, colonyZ + offsetZ, i, random, 'colony', layout, colonySize, colonyX, colonyZ));
+    }
+  } else if (colonyChance < 0.06) {
     const colonySize = 18 + Math.floor(random() * 16);
     const colonyX = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
     const colonyZ = cellCenterZ + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
@@ -189,18 +272,6 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
   };
 }
 
-function makeColonyTowers(colonyX, colonyZ, random) {
-  const layout = Math.floor(random() * 3);
-  const heights = layout === 0 ? [2, 2, 2, 2, 2] : layout === 1 ? [1, 2, 3, 2, 1] : [2, 2];
-  const spacing = layout === 2 ? BLOCK_SIZE * 2 : BLOCK_SIZE * 1.15;
-  const angle = random() * Math.PI * 2;
-  const towers = heights.map((height, index) => {
-    const offset = (index - (heights.length - 1) / 2) * spacing;
-    return makeTower(colonyX + Math.cos(angle) * offset, colonyZ + Math.sin(angle) * offset, index === Math.floor(heights.length / 2), height);
-  });
-  return { towers, bridge: layout === 2 };
-}
-
 function makeFishPile(x, z) {
   const group = new THREE.Group();
   const geometry = new THREE.SphereGeometry(0.65, 8, 6);
@@ -215,6 +286,35 @@ function makeFishPile(x, z) {
   group.position.set(x, heightAt(x, z) + 0.5, z);
   scene.add(group);
   return group;
+}
+
+function makeShowcaseStructure(originX, originZ, blueprintIndex, random) {
+  const blueprint = BUILD_BLUEPRINTS[blueprintIndex];
+  const yaw = random() * Math.PI * 2;
+  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  const blocks = [];
+
+  for (const node of blueprint.nodes) {
+    const offset = new THREE.Vector3(node.x * BLOCK_SIZE, 0, node.z * BLOCK_SIZE).applyQuaternion(rotation);
+    const block = makeIceBlock(originX + offset.x, originZ + offset.z, random);
+    iceBlocks.push(block);
+    if (node.parent < 0) {
+      anchorBlock(block, yaw);
+    } else {
+      const parentNode = blueprint.nodes[node.parent];
+      stapleBlock(
+        block,
+        blocks[node.parent],
+        (node.x - parentNode.x) * BLOCK_SIZE,
+        (node.z - parentNode.z) * BLOCK_SIZE,
+        false,
+        (node.y - parentNode.y) * BLOCK_SIZE,
+        false
+      );
+    }
+    block.placedSlot = 'showcase';
+    blocks.push(block);
+  }
 }
 
 function calveBlock(site, random) {
@@ -240,15 +340,23 @@ function ensureColonySite(key, states) {
   const poolZ = colonyState.colonyZ - Math.sin(angle) * 24;
   const fishX = colonyState.colonyX - Math.cos(angle) * 7;
   const fishZ = colonyState.colonyZ - Math.sin(angle) * 7;
-  const structure = makeColonyTowers(colonyState.colonyX, colonyState.colonyZ, random);
+  const displayIndex = showcaseIndex(cellX, cellZ);
+  const blueprintIndex = displayIndex >= 0 ? displayIndex : Math.floor(random() * BUILD_BLUEPRINTS.length);
+  const buildYaw = random() * Math.PI * 2;
+  const buildDirection = angle + Math.PI / 2;
   const site = {
     key,
     pileX,
     pileZ,
-    towers: structure.towers,
-    bridge: structure.bridge,
-    bridgeBlock: null,
-    bridgeSlot: {},
+    blueprintIndex,
+    buildYaw,
+    buildOriginX: colonyState.colonyX,
+    buildOriginZ: colonyState.colonyZ,
+    buildDirectionX: Math.cos(buildDirection),
+    buildDirectionZ: Math.sin(buildDirection),
+    buildGeneration: 0,
+    buildSlots: makeBuildSlots(colonyState.colonyX, colonyState.colonyZ, buildYaw, blueprintIndex),
+    completedAt: null,
     mesh: makeIcePool(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10, 9, random, true),
     pool: makeIcePool(poolX, poolZ, 7, random),
     poolX, poolZ, fishX, fishZ,
@@ -258,6 +366,11 @@ function ensureColonySite(key, states) {
     calveTimer: CALVE_SECONDS
   };
   colonySites.set(key, site);
+  if (displayIndex >= 0) {
+    const sampleX = colonyState.colonyX - site.buildDirectionX * 36;
+    const sampleZ = colonyState.colonyZ - site.buildDirectionZ * 36;
+    makeShowcaseStructure(sampleX, sampleZ, displayIndex, random);
+  }
   for (let i = 0; i < 3; i++) calveBlock(site, random);
 }
 
@@ -355,11 +468,8 @@ function disruptPenguin(state, duck, elapsedTime) {
 // A block that popped onto its tower joins it; any other pop is left to the physics.
 function finishHaul(state) {
   const block = state.carry;
-  const tower = state.slot;
-  if (Math.hypot(block.mesh.position.x - tower.x, block.mesh.position.z - tower.z) < TOWER_TOLERANCE) {
-    block.placedSlot = tower;
-    tower.stack.push(block);
-  }
+  const slot = state.slot;
+  if (slot && block.placedSlot === slot) slot.block = block;
   releaseHaul(state);
   state.nextDecision = 0;
 }
@@ -386,39 +496,28 @@ function countPileBlocks(site) {
   return count;
 }
 
-function makeTower(x, z, isCentral, max) {
-  return { x, z, isCentral, max, stack: [], claimedBy: null };
-}
-
-// Foundations come first, then the central tower takes priority over satellites.
 function pickHaulTarget(site) {
-  const open = site.towers.filter(item => !item.claimedBy && item.stack.length < item.max && !item.stack.some(block => block.collapsing));
-  const central = open.find(item => item.isCentral) ?? null;
-  const satellites = open.filter(item => !item.isCentral).sort((a, b) => a.stack.length - b.stack.length);
-  if (central && central.stack.length < FOUNDATION_HEIGHT) return central;
-  if (satellites[0] && satellites[0].stack.length < FOUNDATION_HEIGHT) return satellites[0];
-  return central ?? satellites[0] ?? null;
+  return site.buildSlots.find(slot => !slot.block && !slot.claimedBy && (!slot.parent || (slot.parent.block && !slot.parent.block.collapsing))) ?? null;
 }
 
-// Drops blocks that a user has toppled off a tower.
 function updateSites(delta) {
   for (const site of colonySites.values()) {
-    for (const tower of site.towers) {
-      tower.stack = tower.stack.filter(block => block.placedSlot === tower);
+    for (const slot of site.buildSlots) {
+      if (slot.block && slot.block.placedSlot !== slot) slot.block = null;
     }
     if (!activeCells.has(site.key)) continue;
-    if (site.bridge && site.bridgeBlock?.placedSlot !== site.bridgeSlot) site.bridgeBlock = null;
-    if (site.bridge && !site.bridgeBlock && site.towers.every(tower => tower.stack.length >= 2 && !tower.stack.some(block => block.collapsing))) {
-      const block = nearestFreePileBlock(site, site.towers[0].x, site.towers[0].z);
-      if (block) {
-        const parent = site.towers[0].stack[0];
-        const top = site.towers[0].stack[site.towers[0].stack.length - 1];
-        const offset = new THREE.Vector3((site.towers[1].x - site.towers[0].x) / 2, 0, (site.towers[1].z - site.towers[0].z) / 2);
-        offset.applyQuaternion(new THREE.Quaternion(top.body.quaternion.x, top.body.quaternion.y, top.body.quaternion.z, top.body.quaternion.w).invert());
-        stapleBlock(block, parent, offset.x, offset.z);
-        block.placedSlot = site.bridgeSlot;
-        site.bridgeBlock = block;
+    if (site.buildSlots.every(slot => slot.block && slot.block.placedSlot === slot)) {
+      if (site.completedAt === null) site.completedAt = performance.now();
+      if (performance.now() - site.completedAt >= 6000) {
+        site.blueprintIndex = (site.blueprintIndex + 1) % BUILD_BLUEPRINTS.length;
+        site.buildGeneration++;
+        site.buildOriginX += site.buildDirectionX * 30;
+        site.buildOriginZ += site.buildDirectionZ * 30;
+        site.buildSlots = makeBuildSlots(site.buildOriginX, site.buildOriginZ, site.buildYaw, site.blueprintIndex);
+        site.completedAt = null;
       }
+    } else {
+      site.completedAt = null;
     }
     site.fishTimer -= delta;
     if (site.fishTimer <= 0) {
@@ -494,6 +593,12 @@ function updateHaul(state, elapsedTime) {
   const blockZ = block.mesh.position.z;
   state.activity = 'hauling';
 
+  if (slot.parent && (!slot.parent.block || slot.parent.block.collapsing)) {
+    releaseHaul(state);
+    state.nextDecision = 0;
+    return;
+  }
+
   if (state.haulStage === 'fetch') {
     state.targetX = blockX;
     state.targetZ = blockZ;
@@ -505,11 +610,22 @@ function updateHaul(state, elapsedTime) {
   const slotDeltaZ = slot.z - blockZ;
   const slotDistance = Math.hypot(slotDeltaX, slotDeltaZ);
   if (slotDistance < BASE_REACH) {
-    if (slot.stack.length === 0) {
-      block.placedSlot = slot;
-      slot.stack.push(block);
-      anchorBlock(block);
+    if (slot.parent) {
+      const parentNode = slot.parent.grid;
+      stapleBlock(
+        block,
+        slot.parent.block,
+        (slot.grid.x - parentNode.x) * BLOCK_SIZE,
+        (slot.grid.z - parentNode.z) * BLOCK_SIZE,
+        true,
+        (slot.grid.y - parentNode.y) * BLOCK_SIZE,
+        false
+      );
+    } else {
+      anchorBlock(block, site.buildYaw);
     }
+    block.placedSlot = slot;
+    slot.block = block;
     releaseHaul(state);
     state.nextDecision = 0;
     return;
