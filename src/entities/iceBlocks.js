@@ -13,8 +13,12 @@ const STAPLE_GAP = 0.02;
 const POP_MS = 600;
 const IMPACT_SPEED = 1.5;
 const BLOCK_MASS = 5;
+const RELEASE_DISTANCE = 8;
+const RELEASE_MS = 450;
+const COLLAPSE_INTERVAL_MS = 600;
 const blockByBody = new WeakMap();
 const pendingCollisions = [];
+const collapsingTowers = [];
 
 export function makeIceBlock(x, z, random) {
   const geometry = new THREE.BoxGeometry(5.2, 5.2, 5.2);
@@ -101,6 +105,7 @@ function setPhysicsEnabled(block, enabled) {
   const body = block.body;
   body.type = enabled ? CANNON.Body.DYNAMIC : CANNON.Body.KINEMATIC;
   body.mass = enabled ? BLOCK_MASS : 0;
+  body.collisionResponse = enabled;
   body.updateMassProperties();
   body.velocity.set(0, 0, 0);
   body.angularVelocity.set(0, 0, 0);
@@ -146,30 +151,72 @@ export function stapleBlock(block, parent, offsetX, offsetZ, pop = true) {
 }
 
 // Hands physics back to a touched block and everything stapled on it.
-export function touchBlock(block) {
+export function touchBlock(block, direction) {
+  if (block.collapsing || block.releasing || performance.now() < (block.releaseLockUntil ?? 0)) return false;
   if (block.parent) {
     block.parent.children = block.parent.children.filter(child => child !== block);
     block.parent = null;
-    block.popStart = null;
-    block.placedSlot = null;
-    setPhysicsEnabled(block, true);
+    releaseChildren(block, direction);
+    return false;
   }
-  releaseChildren(block);
+  clearPlacement(block);
+  return true;
 }
 
-function releaseChildren(block) {
-  for (const child of block.children) {
-    child.parent = null;
-    child.popStart = null;
-    child.placedSlot = null;
-    setPhysicsEnabled(child, true);
-    releaseChildren(child);
-  }
+function clearPlacement(block) {
+  block.placedSlot = null;
+  for (const child of block.children) clearPlacement(child);
+}
+
+function releaseChildren(block, direction) {
+  for (const child of block.children) releaseChildren(child, direction);
   block.children = [];
+  block.parent = null;
+  block.popStart = null;
+  block.placedSlot = null;
+  block.stacked = false;
+  block.releasing = { start: performance.now(), from: block.body.position.clone(), x: direction.x, z: direction.z };
+  block.releaseLockUntil = performance.now() + 3000;
+  block.frozenUntil = block.releaseLockUntil;
+  setPhysicsEnabled(block, false);
+}
+
+export function toppleTower(block, direction) {
+  if (block.parent || !block.children.length || block.collapsing) return;
+  const blocks = [];
+  function collect(current) {
+    for (const child of current.children) collect(child);
+    blocks.push(current);
+    current.collapsing = true;
+    current.dragging = false;
+    current.dragTarget = null;
+    current.userDragging = false;
+    current.buildOwner = null;
+  }
+  collect(block);
+  collapsingTowers.push({ blocks, direction, nextRelease: performance.now(), index: 0 });
+}
+
+function updateCollapsingTowers() {
+  const now = performance.now();
+  for (let index = collapsingTowers.length - 1; index >= 0; index--) {
+    const collapse = collapsingTowers[index];
+    if (now < collapse.nextRelease) continue;
+    const block = collapse.blocks[collapse.index];
+    if (block.parent) block.parent.children = block.parent.children.filter(child => child !== block);
+    const side = collapse.index % 2 === 0 ? 1 : -1;
+    const direction = new THREE.Vector3(collapse.direction.x - collapse.direction.z * side * 0.6, 0, collapse.direction.z + collapse.direction.x * side * 0.6).normalize();
+    block.collapsing = false;
+    releaseChildren(block, direction);
+    collapse.index++;
+    collapse.nextRelease = now + COLLAPSE_INTERVAL_MS;
+    if (collapse.index === collapse.blocks.length) collapsingTowers.splice(index, 1);
+  }
 }
 
 export function clearIceBlocks() {
   pendingCollisions.length = 0;
+  collapsingTowers.length = 0;
   iceBlocks.splice(0).forEach(block => {
     scene.remove(block.mesh);
     block.mesh.geometry.dispose();
@@ -268,7 +315,9 @@ function applyMesh(block) {
 // Stapling happens here, after the physics step, so no body is moved mid-step.
 function processCollisions() {
   for (const [mover, struck] of pendingCollisions) {
+    if (mover.collapsing || struck.collapsing) continue;
     if (mover.parent || mover.children.length || mover.placedSlot || mover.userDragging) continue;
+    if (struck.releasing || struck.userDragging || performance.now() < (struck.releaseLockUntil ?? 0)) continue;
     if (performance.now() < mover.frozenUntil) continue;
     stapleBlock(mover, struck, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, true);
   }
@@ -284,8 +333,21 @@ function propagate(block) {
 }
 
 export function updateIceBlocks() {
+  updateCollapsingTowers();
   processCollisions();
   for (const block of iceBlocks) {
+    if (block.releasing) {
+      const release = block.releasing;
+      const progress = Math.min(1, (performance.now() - release.start) / RELEASE_MS);
+      block.body.position.set(release.from.x + release.x * RELEASE_DISTANCE * progress, release.from.y, release.from.z + release.z * RELEASE_DISTANCE * progress);
+      if (progress === 1) {
+        block.releasing = null;
+        setPhysicsEnabled(block, true);
+      }
+      if (!block.visualRotation) block.visualRotation = new THREE.Euler();
+      applyMesh(block);
+      continue;
+    }
     if (!block.parent) syncIceToTerrain(block);
   }
   for (const block of iceBlocks) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { camera, scene } from '../core/scene.js';
 import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
+import { iceBlocks, toppleTower } from './iceBlocks.js';
 import duckWalkUrl from '../assets/ducky.png';
 
 const GROUP_SIZES = [1, 1, 1, 4, 3, 3];
@@ -9,6 +10,7 @@ const DUCK_SPEED = 5;
 const DUCK_SPACING = 5;
 const SUSPEND_DISTANCE = 650;
 const RESUME_DISTANCE = 500;
+const TOWER_CONTACT_DISTANCE = 5;
 const pool = [];
 const projected = new THREE.Vector3();
 const duckTexture = new THREE.TextureLoader().load(duckWalkUrl, texture => {
@@ -88,16 +90,25 @@ function spawnGroup(group, cameraX, cameraZ) {
   }
 }
 
-function chooseTarget(group, penguins, cameraX, cameraZ) {
+function chooseTarget(group, penguins, cameraX, cameraZ, sites) {
   const leader = group.ducks[0];
   let nearest = null;
   let best = Infinity;
   for (const penguin of penguins) {
+    if (penguin.fishStage === 'diving') continue;
     const distance = Math.hypot(penguin.x - leader.x, penguin.z - leader.z);
     const score = distance - (penguin.carry ? 35 : 0);
     if (score < best) {
       best = score;
       nearest = penguin;
+    }
+  }
+  for (const site of sites) {
+    if (!site.fishCount) continue;
+    const score = Math.hypot(site.fishX - leader.x, site.fishZ - leader.z) - 70;
+    if (score < best) {
+      best = score;
+      nearest = { x: site.fishX, z: site.fishZ };
     }
   }
   if (nearest) {
@@ -133,7 +144,7 @@ function drawDuck(duck, moving, elapsedTime) {
   duck.mesh.visible = Boolean(duckTexture.image);
 }
 
-export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disruptPenguin) {
+export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disruptPenguin, sites) {
   camera.updateMatrixWorld();
   for (const group of groups) {
     if (!group.initialized) spawnGroup(group, cameraX, cameraZ);
@@ -151,7 +162,7 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
     if (!group.active) continue;
 
     if (elapsedTime >= group.nextDecision) {
-      chooseTarget(group, penguins, cameraX, cameraZ);
+      chooseTarget(group, penguins, cameraX, cameraZ, sites);
       group.nextDecision = elapsedTime + 2;
     }
     for (let index = 0; index < group.ducks.length; index++) {
@@ -160,10 +171,26 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
       const targetX = previous ? previous.x - Math.sin(previous.heading) * DUCK_SPACING : group.targetX;
       const targetZ = previous ? previous.z - Math.cos(previous.heading) * DUCK_SPACING : group.targetZ;
       drawDuck(duck, moveDuck(duck, targetX, targetZ, delta), elapsedTime);
+      for (const block of iceBlocks) {
+        if (block.parent || !block.children.length || block.collapsing) continue;
+        const dx = block.body.position.x - duck.x;
+        const dz = block.body.position.z - duck.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance > TOWER_CONTACT_DISTANCE) continue;
+        const direction = distance > 0.01 ? { x: dx / distance, z: dz / distance } : { x: Math.sin(duck.heading), z: Math.cos(duck.heading) };
+        toppleTower(block, direction);
+      }
     }
 
     if (elapsedTime < group.nextDisruption) continue;
+    const fishSite = sites.find(site => site.fishCount > 0 && group.ducks.some(duck => Math.hypot(duck.x - site.fishX, duck.z - site.fishZ) < 5));
+    if (fishSite) {
+      fishSite.fishCount--;
+      group.nextDisruption = elapsedTime + 3;
+      continue;
+    }
     for (const penguin of penguins) {
+      if (penguin.fishStage === 'diving') continue;
       const duck = group.ducks.find(item => Math.hypot(item.x - penguin.x, item.z - penguin.z) < 7);
       if (!duck) continue;
       disruptPenguin(penguin, duck, elapsedTime);

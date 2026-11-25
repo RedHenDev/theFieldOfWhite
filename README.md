@@ -13,22 +13,36 @@ Open the URL printed by Vite. Enter a three-emoji seed or use the suggested rand
 
 ## Controls
 
-- Drag empty snow to orbit the camera.
+- Drag empty snow or use WASD or arrow keys to pan; right-drag to orbit.
 - Scroll or pinch to zoom while developing the viewing distance.
 - Move the mouse over an ice block to push it across the terrain.
+- Push the base of a stack to move it, or touch an upper block to send it and the blocks above it falling.
 - Ice blocks slide downhill and periodically spawn beside the glacier.
-- Penguins form persistent colonies, travel in groups, and push ice blocks into simple arrangements.
+- Penguins form persistent colonies, build walls, pyramids and bridges, and fish in icy pools. Ducks can steal their catch.
 
-This prototype uses emoji sprites for penguins and ducks; the terrain is procedurally generated from the entered seed.
+The terrain and colonies are procedurally generated from the entered seed.
 
 ## Future Ideas
-
-0 use arrow keys in addition to wsad
-
-0 broader penguin behaviour, migration, seasonal activity, and social encounters
 
 0 named terrain regions and region-aware colony discovery. Map page?
 
 0 terrain co-ordinate system. Perhaps using names of areas procedurally, rather than just numbers.
 
-0 issue with tower physics -- toppling and 'insta spring' via user interactions.
+0 Ducks should always knock towers over when encountered. Mechanic should be this: when contact with tower made, a sequence set in motion: starting with top block, all blocks topple off.
+
+0 Jolty camera at start if we begin to pan.
+DONE
+
+0 issue with tower physics -- toppling and 'insta spring' via user interactions.DONE
+
+0 Rethink user interaction with towers: if touch a stacked (i.e. non-ground-level) block, then it and the above blocks given force in X or Z dimension, enough so as to clear tower x,z co-ordinate, then, fall to ground with physics gravity or simulated gravity if simpler to avoid erratic forces. if user touches ground block in a stack, then the tower itself stays stable, but whole tower can be slid around as usual.
+DONE99
+
+0 Think deeper about the kinds of structures penguins could be making. Walls, cross beams (allow this via kinematic logic) and approximate pyramids. 
+
+0 'Glacier eggs' transparent and larger, and always sitting in a cracked-edge ice pools with lovely glowing aqua-blue icy-water. DONE
+
+0 Pools of aqua-blue icy-water that penguins jump into (disappearing) and reappearing a little later. Perhaps to get fish. Then returning fish to a pile for colony to share and slowly deplete. Of course, this will be a target for those pesky ducks. DONE
+
+0 different sizes of penguins. DONE
+

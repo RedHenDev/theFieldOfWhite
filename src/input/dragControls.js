@@ -54,12 +54,19 @@ export function initDragControls() {
     }
 
     if (hoveredBlock && !hoveredBlock.userDragging) {
-      touchBlock(hoveredBlock);
       hoveredBlock.dragForce = THREE.MathUtils.clamp(pointerSpeed * MOUSE_FORCE_PER_SPEED, MIN_DRAG_FORCE, MAX_DRAG_FORCE);
     }
 
     pushedBlock = hoveredBlock;
     if (!pushedBlock) return;
+    if (pushedBlock.collapsing || pushedBlock.releasing || performance.now() < (pushedBlock.releaseLockUntil ?? 0)) {
+      pushedBlock.userDragging = false;
+      pushedBlock.dragging = false;
+      pushedBlock.dragTarget = null;
+      pushedBlock = null;
+      latchedPushTarget = null;
+      return;
+    }
 
     pushedBlock.buildOwner = null;
     pushedBlock.userDragging = true;
@@ -130,6 +137,11 @@ export function initDragControls() {
 
     pushDirection.y = 0;
     pushDirection.normalize();
+    if (!touchBlock(pushedBlock, pushDirection)) {
+      pushedBlock.userDragging = false;
+      pushedBlock = null;
+      return;
+    }
     pushTarget.copy(pushedBlock.mesh.position).addScaledVector(pushDirection, 16);
     latchedPushTarget = pushTarget.clone();
 

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { camera, scene } from '../core/scene.js';
-import { iceBlocks, makeIceBlock, anchorBlock } from './iceBlocks.js';
+import { iceBlocks, makeIceBlock, anchorBlock, stapleBlock } from './iceBlocks.js';
 import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
 import { resetDucks, updateDucks } from './ducks.js';
+import { disposeIcePool, makeIcePool } from '../world/icePools.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -12,6 +13,8 @@ const STREAM_UNLOAD_RADIUS = 5;
 const SPRITE_POOL_LIMIT = 300;
 
 const actorPool = [];
+const carriedFishGeometry = new THREE.SphereGeometry(0.07, 8, 6);
+const carriedFishMaterial = new THREE.MeshStandardMaterial({ color: '#80999b', metalness: 0.35, roughness: 0.4 });
 const penguinTexture = new THREE.TextureLoader().load(penguinWalkUrl, texture => {
   for (const { mesh, active } of actorPool) {
     mesh.material.map.image = texture.image;
@@ -32,10 +35,6 @@ const PILE_TARGET = 4;
 const CALVE_SECONDS = 9;
 const PILE_DISTANCE = 34;
 const BLOCK_SIZE = 5.2;
-const CENTRAL_TOWER_MAX = 7;
-const SATELLITE_TOWER_MAX = 3;
-const SATELLITE_COUNT = 5;
-const SATELLITE_RADIUS = 11;
 const FOUNDATION_HEIGHT = 2;
 const BASE_REACH = 2.5;
 const TOWER_TOLERANCE = 6;
@@ -46,6 +45,11 @@ function makePenguinSprite() {
   texture.repeat.set(0.25, 1);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
+  const fish = new THREE.Mesh(carriedFishGeometry, carriedFishMaterial);
+  fish.scale.set(2, 0.7, 0.8);
+  fish.position.set(0.28, -0.2, 0);
+  fish.visible = false;
+  sprite.add(fish);
   sprite.scale.set(7.5, 7.5, 1);
   sprite.visible = false;
   scene.add(sprite);
@@ -170,6 +174,10 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
     heading: random() * Math.PI * 2,
     phase: random() * Math.PI * 2,
     speed: 0.35 + random() * 0.65,
+    size: 0.7 + random() * 0.5,
+    nextFish: 5 + random() * 20,
+    fishStage: null,
+    carryingFish: false,
     activity: role === 'resting' ? 'resting' : 'wandering',
     activityUntil: 0,
     nextDecision: 1 + random() * 5,
@@ -182,32 +190,31 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
 }
 
 function makeColonyTowers(colonyX, colonyZ, random) {
-  const towers = [makeTower(colonyX, colonyZ, true, CENTRAL_TOWER_MAX)];
-  const offset = random() * Math.PI * 2;
-  for (let i = 0; i < SATELLITE_COUNT; i++) {
-    const angle = offset + (i / SATELLITE_COUNT) * Math.PI * 2;
-    towers.push(makeTower(
-      colonyX + Math.cos(angle) * SATELLITE_RADIUS,
-      colonyZ + Math.sin(angle) * SATELLITE_RADIUS,
-      false,
-      SATELLITE_TOWER_MAX
-    ));
-  }
-  return towers;
+  const layout = Math.floor(random() * 3);
+  const heights = layout === 0 ? [2, 2, 2, 2, 2] : layout === 1 ? [1, 2, 3, 2, 1] : [2, 2];
+  const spacing = layout === 2 ? BLOCK_SIZE * 2 : BLOCK_SIZE * 1.15;
+  const angle = random() * Math.PI * 2;
+  const towers = heights.map((height, index) => {
+    const offset = (index - (heights.length - 1) / 2) * spacing;
+    return makeTower(colonyX + Math.cos(angle) * offset, colonyZ + Math.sin(angle) * offset, index === Math.floor(heights.length / 2), height);
+  });
+  return { towers, bridge: layout === 2 };
 }
 
-function makeGlacierMesh(x, z) {
-  const geometry = new THREE.IcosahedronGeometry(6, 1);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i++) positions.setY(i, positions.getY(i) * 1.45);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: '#86b6c4', roughness: 0.3, metalness: 0.05, flatShading: true
-  }));
-  mesh.position.set(x, heightAt(x, z) + 4, z);
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return mesh;
+function makeFishPile(x, z) {
+  const group = new THREE.Group();
+  const geometry = new THREE.SphereGeometry(0.65, 8, 6);
+  const material = new THREE.MeshStandardMaterial({ color: '#7d9499', metalness: 0.35, roughness: 0.4 });
+  for (let index = 0; index < 8; index++) {
+    const fish = new THREE.Mesh(geometry, material);
+    fish.scale.set(1.7, 0.55, 0.65);
+    fish.position.set((index % 3 - 1) * 1.2, Math.floor(index / 3) * 0.55, (index % 2 - 0.5) * 1.1);
+    fish.rotation.y = index * 1.4;
+    group.add(fish);
+  }
+  group.position.set(x, heightAt(x, z) + 0.5, z);
+  scene.add(group);
+  return group;
 }
 
 function calveBlock(site, random) {
@@ -229,12 +236,25 @@ function ensureColonySite(key, states) {
   const angle = random() * Math.PI * 2;
   const pileX = colonyState.colonyX + Math.cos(angle) * PILE_DISTANCE;
   const pileZ = colonyState.colonyZ + Math.sin(angle) * PILE_DISTANCE;
+  const poolX = colonyState.colonyX - Math.cos(angle) * 24;
+  const poolZ = colonyState.colonyZ - Math.sin(angle) * 24;
+  const fishX = colonyState.colonyX - Math.cos(angle) * 7;
+  const fishZ = colonyState.colonyZ - Math.sin(angle) * 7;
+  const structure = makeColonyTowers(colonyState.colonyX, colonyState.colonyZ, random);
   const site = {
     key,
     pileX,
     pileZ,
-    towers: makeColonyTowers(colonyState.colonyX, colonyState.colonyZ, random),
-    mesh: makeGlacierMesh(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10),
+    towers: structure.towers,
+    bridge: structure.bridge,
+    bridgeBlock: null,
+    bridgeSlot: {},
+    mesh: makeIcePool(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10, 9, random, true),
+    pool: makeIcePool(poolX, poolZ, 7, random),
+    poolX, poolZ, fishX, fishZ,
+    fishPile: makeFishPile(fishX, fishZ),
+    fishCount: 0,
+    fishTimer: 18,
     calveTimer: CALVE_SECONDS
   };
   colonySites.set(key, site);
@@ -254,6 +274,7 @@ function loadCell(cellX, cellZ) {
     const mesh = acquirePenguinSprite();
     if (!mesh) break;
     state.mesh = mesh;
+    state.mesh.scale.set(7.5 * state.size, 7.5 * state.size, 1);
     state.mesh.position.set(state.x, heightAt(state.x, state.z) + 5.2, state.z);
     state.mesh.userData.actorType = 'penguin';
     activeActors.push(state);
@@ -290,9 +311,11 @@ export function clearActors() {
     if (state.mesh) releasePenguinSprite(state.mesh);
   });
   for (const site of colonySites.values()) {
-    scene.remove(site.mesh);
-    site.mesh.geometry.dispose();
-    site.mesh.material.dispose();
+    disposeIcePool(site.mesh);
+    disposeIcePool(site.pool);
+    scene.remove(site.fishPile);
+    site.fishPile.children[0].geometry.dispose();
+    site.fishPile.children[0].material.dispose();
   }
   colonySites.clear();
   activeCells.clear();
@@ -316,6 +339,9 @@ function releaseHaul(state) {
 
 function disruptPenguin(state, duck, elapsedTime) {
   releaseHaul(state);
+  state.fishStage = null;
+  state.carryingFish = false;
+  state.nextFish = elapsedTime + 20;
   const dx = state.x - duck.x;
   const dz = state.z - duck.z;
   const distance = Math.hypot(dx, dz) || 1;
@@ -342,7 +368,7 @@ function nearestFreePileBlock(site, x, z) {
   let best = null;
   let bestDistance = Infinity;
   for (const block of iceBlocks) {
-    if (block.site !== site || block.placedSlot || block.parent || block.children.length || block.buildOwner || block.userDragging) continue;
+    if (block.site !== site || block.placedSlot || block.parent || block.children.length || block.buildOwner || block.userDragging || block.collapsing || block.releasing || performance.now() < (block.releaseLockUntil ?? 0)) continue;
     const distance = Math.hypot(block.mesh.position.x - x, block.mesh.position.z - z);
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -366,7 +392,7 @@ function makeTower(x, z, isCentral, max) {
 
 // Foundations come first, then the central tower takes priority over satellites.
 function pickHaulTarget(site) {
-  const open = site.towers.filter(item => !item.claimedBy && item.stack.length < item.max);
+  const open = site.towers.filter(item => !item.claimedBy && item.stack.length < item.max && !item.stack.some(block => block.collapsing));
   const central = open.find(item => item.isCentral) ?? null;
   const satellites = open.filter(item => !item.isCentral).sort((a, b) => a.stack.length - b.stack.length);
   if (central && central.stack.length < FOUNDATION_HEIGHT) return central;
@@ -381,11 +407,62 @@ function updateSites(delta) {
       tower.stack = tower.stack.filter(block => block.placedSlot === tower);
     }
     if (!activeCells.has(site.key)) continue;
+    if (site.bridge && site.bridgeBlock?.placedSlot !== site.bridgeSlot) site.bridgeBlock = null;
+    if (site.bridge && !site.bridgeBlock && site.towers.every(tower => tower.stack.length >= 2 && !tower.stack.some(block => block.collapsing))) {
+      const block = nearestFreePileBlock(site, site.towers[0].x, site.towers[0].z);
+      if (block) {
+        const parent = site.towers[0].stack[0];
+        const top = site.towers[0].stack[site.towers[0].stack.length - 1];
+        const offset = new THREE.Vector3((site.towers[1].x - site.towers[0].x) / 2, 0, (site.towers[1].z - site.towers[0].z) / 2);
+        offset.applyQuaternion(new THREE.Quaternion(top.body.quaternion.x, top.body.quaternion.y, top.body.quaternion.z, top.body.quaternion.w).invert());
+        stapleBlock(block, parent, offset.x, offset.z);
+        block.placedSlot = site.bridgeSlot;
+        site.bridgeBlock = block;
+      }
+    }
+    site.fishTimer -= delta;
+    if (site.fishTimer <= 0) {
+      site.fishCount = Math.max(0, site.fishCount - 1);
+      site.fishTimer = 18;
+    }
+    site.fishPile.children.forEach((fish, index) => { fish.visible = index < site.fishCount; });
     site.calveTimer -= delta;
     if (site.calveTimer > 0) continue;
     site.calveTimer = CALVE_SECONDS;
     if (countPileBlocks(site) < PILE_TARGET) calveBlock(site, Math.random);
   }
+}
+
+function updateFishing(state, site, elapsedTime) {
+  if (!state.fishStage && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
+    releaseHaul(state);
+    state.fishStage = 'outbound';
+  }
+  if (!state.fishStage) return false;
+  state.activity = 'fishing';
+  if (state.fishStage === 'outbound') {
+    state.targetX = site.poolX;
+    state.targetZ = site.poolZ;
+    if (Math.hypot(state.x - site.poolX, state.z - site.poolZ) < 1) {
+      state.fishStage = 'diving';
+      state.diveUntil = elapsedTime + 3 + Math.random() * 4;
+    }
+  } else if (state.fishStage === 'diving') {
+    if (elapsedTime >= state.diveUntil) {
+      state.fishStage = 'returning';
+      state.carryingFish = true;
+    }
+  } else {
+    state.targetX = site.fishX;
+    state.targetZ = site.fishZ;
+    if (Math.hypot(state.x - site.fishX, state.z - site.fishZ) < 2) {
+      site.fishCount = Math.min(8, site.fishCount + 1);
+      state.carryingFish = false;
+      state.fishStage = null;
+      state.nextFish = elapsedTime + 20 + Math.random() * 20;
+    }
+  }
+  return true;
 }
 
 function updateHaul(state, elapsedTime) {
@@ -469,11 +546,12 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
   for (const state of activeActors) {
     if (!state.mesh) continue;
 
+    const fishing = !(elapsedTime < state.duckDisturbedUntil) && colonySites.has(state.key) && updateFishing(state, colonySites.get(state.key), elapsedTime);
     if (elapsedTime < state.duckDisturbedUntil) {
       state.activity = 'fleeing';
-    } else if (state.role === 'worker' && colonySites.has(state.key)) {
+    } else if (!fishing && state.role === 'worker' && colonySites.has(state.key)) {
       updateHaul(state, elapsedTime);
-    } else if (elapsedTime >= state.nextDecision) {
+    } else if (!fishing && elapsedTime >= state.nextDecision) {
       state.nextDecision = elapsedTime + 3 + state.phase % 6;
       if (state.role === 'scout' || state.role === 'wanderer') {
         state.activity = 'wandering';
@@ -489,7 +567,7 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const deltaX = state.targetX - state.x;
     const deltaZ = state.targetZ - state.z;
     const distance = Math.hypot(deltaX, deltaZ);
-    const moving = distance > 0.05 && state.activity !== 'resting';
+    const moving = distance > 0.05 && state.activity !== 'resting' && state.fishStage !== 'diving';
     if (moving) {
       const speed = state.carry ? HAUL_SPEED : state.speed;
       const movement = speed * delta;
@@ -507,8 +585,10 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
 
     state.mesh.position.x = state.x;
     state.mesh.position.z = state.z;
-    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
+    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
+    state.mesh.visible = Boolean(penguinTexture.image) && state.fishStage !== 'diving';
+    state.mesh.children[0].visible = state.carryingFish;
   }
-  updateDucks(elapsedTime, delta, cameraX, cameraZ, activeActors, disruptPenguin);
+  updateDucks(elapsedTime, delta, cameraX, cameraZ, activeActors, disruptPenguin, [...colonySites.values()].filter(site => activeCells.has(site.key)));
 }
 

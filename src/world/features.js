@@ -1,22 +1,11 @@
-import * as THREE from 'three';
-import { scene } from '../core/scene.js';
 import { iceBlocks, makeIceBlock } from '../entities/iceBlocks.js';
-import { heightAt } from './terrain.js';
+import { disposeIcePool, makeIcePool } from './icePools.js';
+
+let glacier = null;
 
 export function addGlacier(random) {
-  const geometry = new THREE.IcosahedronGeometry(12, 1);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i++) {
-    positions.setY(i, positions.getY(i) * 1.45);
-  }
-  geometry.computeVertexNormals();
-  const glacier = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: '#86b6c4', roughness: 0.3, metalness: 0.05, flatShading: true
-  }));
-  glacier.position.set(-72, heightAt(-72, 48) + 5, 48);
-  glacier.scale.set(1.5, 1, 1);
-  glacier.castShadow = true;
-  scene.add(glacier);
+  if (glacier) disposeIcePool(glacier);
+  glacier = makeIcePool(-72, 48, 16, random, true);
 
   for (let i = 0; i < 7; i++) {
     iceBlocks.push(makeIceBlock(-55 + random() * 16, 62 - random() * 28, random));
