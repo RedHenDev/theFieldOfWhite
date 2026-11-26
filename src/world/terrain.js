@@ -58,6 +58,25 @@ export function heightAt(x, z) {
   return base + mountains + plateauFields + valleyCut + localGlacier;
 }
 
+export function terrainHeightUpperBound(x, z) {
+  const chunkX = Math.floor((x + TERRAIN_SIZE / 2) / TERRAIN_SIZE);
+  const chunkZ = Math.floor((z + TERRAIN_SIZE / 2) / TERRAIN_SIZE);
+  const mesh = terrainChunks.get(`${chunkX}:${chunkZ}`);
+  if (!mesh) return heightAt(x, z);
+
+  const spacing = TERRAIN_SIZE / TERRAIN_SEGMENTS;
+  const column = THREE.MathUtils.clamp(Math.floor((x - chunkX * TERRAIN_SIZE + TERRAIN_SIZE / 2) / spacing), 0, TERRAIN_SEGMENTS - 1);
+  const row = THREE.MathUtils.clamp(Math.floor((z - chunkZ * TERRAIN_SIZE + TERRAIN_SIZE / 2) / spacing), 0, TERRAIN_SEGMENTS - 1);
+  const positions = mesh.geometry.attributes.position;
+  const index = row * (TERRAIN_SEGMENTS + 1) + column;
+  return Math.max(
+    positions.getY(index),
+    positions.getY(index + 1),
+    positions.getY(index + TERRAIN_SEGMENTS + 1),
+    positions.getY(index + TERRAIN_SEGMENTS + 2)
+  );
+}
+
 // Per-vertex tint that blooms coloured pools into the snow.
 function bloomColorAt(worldX, worldZ) {
   const broadField = fbm(seedHash ^ 0x51d7ca8b, worldX + 520, worldZ - 310, 230, 4);

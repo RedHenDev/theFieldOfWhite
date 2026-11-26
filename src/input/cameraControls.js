@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { camera, controls } from '../core/scene.js';
-import { heightAt } from '../world/terrain.js';
+import { heightAt, terrainHeightUpperBound } from '../world/terrain.js';
 
 const TARGET_TERRAIN_OFFSET = 6;
+const CAMERA_TERRAIN_CLEARANCE = 4;
 const PAN_KEYS = ['w', 'a', 's', 'd'];
 const ARROW_ALIASES = { arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
 const keyboardState = new Set();
@@ -18,6 +19,12 @@ export function syncCameraToTerrain() {
   if (Math.abs(correction) > 0.001) {
     controls.target.y += correction;
     camera.position.y += correction;
+  }
+  const minimumCameraY = Math.max(heightAt(camera.position.x, camera.position.z), terrainHeightUpperBound(camera.position.x, camera.position.z)) + CAMERA_TERRAIN_CLEARANCE;
+  if (camera.position.y < minimumCameraY) {
+    camera.position.y = minimumCameraY;
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
   }
 }
 

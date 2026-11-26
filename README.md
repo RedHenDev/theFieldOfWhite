@@ -28,6 +28,9 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 ## Future Ideas
 
+0 Easter egg ideas: star wars characters, han and luke and a bantha? anyway, apt to opening of empire strikes back
++ superman and his Fortress of Tranquility!
+
 0 Key idea: user can create own blueprints for new ice-block structures. All colonies will aim to make this. If compete, them move on to make various of the other builds as already established. This will need a dedicated editor page.
 
 0 Still can't hear honks and quacks.DONE

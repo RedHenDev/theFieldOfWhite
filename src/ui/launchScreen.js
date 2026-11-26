@@ -1,4 +1,5 @@
 import { randomEmojiSeed } from '../utils/random.js';
+import { mountPenguinRadio } from './penguinRadio.js';
 
 // Renders the launch dialog, HUD and help into `app`; returns the pre-filled seed.
 export function mountLaunchScreen(app, onLaunch) {
@@ -17,6 +18,8 @@ export function mountLaunchScreen(app, onLaunch) {
   <div class="hud" id="hud"><div class="seed-badge" id="seedBadge"></div></div>
   <div class="help" id="help">WASD or left-drag to pan · Right-drag to rotate · Move the mouse over an ice block to push it · Scroll to zoom</div>
 `;
+
+  const radio = mountPenguinRadio(app);
 
   const seedInput = app.querySelector('#seedInput');
   seedInput.value = randomEmojiSeed();
@@ -37,6 +40,7 @@ export function mountLaunchScreen(app, onLaunch) {
     app.querySelector('#hud').classList.add('visible');
     app.querySelector('#help').classList.add('visible');
     app.querySelector('#seedBadge').textContent = seed;
+    radio.hidden = false;
   });
 
   return seedInput.value;

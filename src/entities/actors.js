@@ -36,6 +36,7 @@ const CALVE_SECONDS = 9;
 const PILE_DISTANCE = 34;
 const BLOCK_SIZE = 5.2;
 const BASE_REACH = 2.5;
+const FISH_PILE_CAPACITY = 16;
 const PLAY_SPOT_INTERVAL = 120;
 const PLAY_CLEARANCE = 17;
 let worldSeedHash = 1779033703;
@@ -263,7 +264,7 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
     phase: random() * Math.PI * 2,
     speed: isBaby ? 1.2 + random() * 0.6 : 0.35 + random() * 0.65,
     size,
-    nextFish: 5 + random() * 20,
+    nextFish: 2 + random() * 8,
     fishStage: null,
     carryingFish: false,
     activity: role === 'resting' ? 'resting' : 'wandering',
@@ -289,10 +290,10 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
 
 function makeFishPile(x, z, random) {
   const group = new THREE.Group();
-  for (let index = 0; index < 8; index++) {
+  for (let index = 0; index < FISH_PILE_CAPACITY; index++) {
     const fish = makeFishSprite(Math.floor(random() * FISH_COLORS.length));
     fish.scale.set(5.6, 2.1, 1);
-    fish.position.set((index % 3 - 1) * 1.5, Math.floor(index / 3) * 0.55, (index % 2 - 0.5) * 0.9);
+    fish.position.set((index % 4 - 1.5) * 1.5, Math.floor(index / 4) * 0.55, (index % 2 - 0.5) * 0.9);
     fish.material.rotation = (random() - 0.5) * 0.45;
     fish.visible = false;
     group.add(fish);
@@ -358,6 +359,7 @@ function ensureColonySite(key, states) {
   const blueprintIndex = displayIndex >= 0 ? displayIndex : Math.floor(random() * BUILD_BLUEPRINTS.length);
   const buildYaw = random() * Math.PI * 2;
   const buildDirection = angle + Math.PI / 2;
+  const fishColors = Array.from({ length: 3 + Math.floor(random() * 3) }, () => Math.floor(random() * FISH_COLORS.length));
   const site = {
     key,
     pileX,
@@ -375,8 +377,9 @@ function ensureColonySite(key, states) {
     pool: makeIcePool(poolX, poolZ, 7, random),
     poolX, poolZ, fishX, fishZ,
     fishPile: makeFishPile(fishX, fishZ, random),
-    fishCount: 0,
-    fishColors: [],
+    fishCount: fishColors.length,
+    fishColors,
+    fishTimer: 40 + random() * 20,
     calveTimer: CALVE_SECONDS
   };
   colonySites.set(key, site);
@@ -605,6 +608,12 @@ function updateSites(delta) {
       fish.visible = index < site.fishCount;
       if (fish.visible) fish.material.color.set(FISH_COLORS[site.fishColors[index]]);
     });
+    site.fishTimer -= delta;
+    if (site.fishTimer <= 0) {
+      if (site.fishColors.length) site.fishColors.shift();
+      site.fishCount = site.fishColors.length;
+      site.fishTimer = 40 + Math.random() * 20;
+    }
     site.calveTimer -= delta;
     if (site.calveTimer > 0) continue;
     site.calveTimer = CALVE_SECONDS;
@@ -613,7 +622,7 @@ function updateSites(delta) {
 }
 
 function updateFishing(state, site, elapsedTime) {
-  if (!state.isBaby && !state.fishStage && site.fishCount < 8 && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
+  if (!state.isBaby && !state.fishStage && site.fishCount < FISH_PILE_CAPACITY && state.index % 2 === 0 && elapsedTime >= state.nextFish) {
     releaseHaul(state);
     state.fishStage = 'outbound';
     state.carryingFish = false;
@@ -646,12 +655,12 @@ function updateFishing(state, site, elapsedTime) {
     state.targetX = site.fishX;
     state.targetZ = site.fishZ;
     if (Math.hypot(state.x - site.fishX, state.z - site.fishZ) < 2) {
-      site.fishColors.push(state.fishColor);
+      if (site.fishColors.length < FISH_PILE_CAPACITY) site.fishColors.push(state.fishColor);
       site.fishCount = site.fishColors.length;
       state.carryingFish = false;
       state.fishColor = null;
       state.fishStage = null;
-      state.nextFish = elapsedTime + 20 + Math.random() * 20;
+      state.nextFish = elapsedTime + 8 + Math.random() * 12;
     }
   }
   return true;
@@ -823,7 +832,7 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const inWaterAnimation = state.fishStage === 'diving' || state.fishStage === 'emerging';
     const moving = distance > 0.05 && state.activity !== 'resting' && !inWaterAnimation;
     if (moving) {
-      const speed = chasingDuck ? 3.4 : state.carry ? HAUL_SPEED : state.speed;
+      const speed = chasingDuck ? 3.4 : state.carry ? HAUL_SPEED : state.fishStage ? 2 : state.speed;
       const movement = speed * delta;
       state.x += (deltaX / distance) * Math.min(movement, distance);
       state.z += (deltaZ / distance) * Math.min(movement, distance);
