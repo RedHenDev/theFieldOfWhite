@@ -182,7 +182,27 @@ function releaseChildren(block, direction, fling = 0) {
   block.releaseVelocity = fling > 0
     ? new CANNON.Vec3(direction.x * fling, 2 + fling * 0.2, direction.z * fling)
     : null;
+  block.spinUntil = fling > 0 ? performance.now() + 1400 : 0;
   setPhysicsEnabled(block, false);
+}
+
+export function tossLooseBlock(block, direction, speed = 6) {
+  if (block.parent || block.children.length || block.placedSlot || block.buildOwner || block.userDragging || block.releasing || block.collapsing) return false;
+  const length = Math.hypot(direction.x, direction.z) || 1;
+  const x = direction.x / length;
+  const z = direction.z / length;
+  const now = performance.now();
+  clearPlacement(block);
+  block.dragging = false;
+  block.dragTarget = null;
+  block.duckTossedUntil = now + 1100;
+  block.frozenUntil = now + 600;
+  block.spinUntil = now + 1500;
+  setPhysicsEnabled(block, true);
+  block.body.angularFactor.set(1, 1, 1);
+  block.body.velocity.set(x * speed, 5.5, z * speed);
+  block.body.angularVelocity.set(z * 2.8, 2.5, -x * 2.8);
+  return true;
 }
 
 export function toppleTower(block, direction, fling = 0) {
@@ -263,7 +283,7 @@ function syncIceToTerrain(block) {
       block.body.velocity.z = THREE.MathUtils.clamp(block.body.velocity.z, -5, 5);
     }
     block.body.velocity.y = Math.max(0, block.body.velocity.y);
-    if (!block.stacked) block.body.angularVelocity.set(0, 0, 0);
+    if (!block.stacked && performance.now() > (block.spinUntil ?? 0)) block.body.angularVelocity.set(0, 0, 0);
 
     const epsilon = 1;
     const gradientX = (heightAt(position.x + epsilon, position.z) - heightAt(position.x - epsilon, position.z)) / (epsilon * 2);
@@ -320,6 +340,7 @@ function applyMesh(block) {
 function processCollisions() {
   for (const [mover, struck] of pendingCollisions) {
     if (mover.collapsing || struck.collapsing) continue;
+    if (performance.now() < (mover.duckTossedUntil ?? 0) || performance.now() < (struck.duckTossedUntil ?? 0)) continue;
     if (mover.parent || mover.children.length || mover.placedSlot || mover.userDragging || mover.buildOwner) continue;
     if (struck.releasing || struck.userDragging || performance.now() < (struck.releaseLockUntil ?? 0)) continue;
     if (performance.now() < mover.frozenUntil) continue;

@@ -35,6 +35,8 @@ const CALVE_SECONDS = 9;
 const PILE_DISTANCE = 34;
 const BLOCK_SIZE = 5.2;
 const BASE_REACH = 2.5;
+const PLAY_SPOT_INTERVAL = 120;
+const PLAY_CLEARANCE = 17;
 let worldSeedHash = 1779033703;
 
 function makeBlueprint(name, coordinates) {
@@ -114,7 +116,7 @@ function makePenguinSprite() {
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
   const fish = makeFishSprite();
-  fish.scale.set(0.42, 0.16, 1);
+  fish.scale.set(0.84, 0.32, 1);
   fish.position.set(0.3, -0.2, 0.03);
   fish.visible = false;
   sprite.add(fish);
@@ -235,10 +237,12 @@ function generateCell(cellX, cellZ) {
 }
 
 function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1, colonyX = x, colonyZ = z) {
+  const isBaby = colonyType === 'colony' && random() < 0.28;
   const roles = colonyType === 'solo'
     ? ['wanderer', 'resting', 'scout']
     : ['worker', 'worker', 'scout', 'resting'];
-  const role = roles[Math.floor(random() * roles.length)];
+  const role = isBaby ? 'baby' : roles[Math.floor(random() * roles.length)];
+  const size = isBaby ? 0.42 + random() * 0.22 : colonyType === 'colony' ? 0.96 + random() * 0.34 : 0.7 + random() * 0.5;
   return {
     key: null,
     colonyType,
@@ -246,6 +250,7 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
     colonySize,
     colonyX,
     colonyZ,
+    isBaby,
     role,
     x,
     z,
@@ -255,14 +260,24 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
     targetZ: z,
     heading: random() * Math.PI * 2,
     phase: random() * Math.PI * 2,
-    speed: 0.35 + random() * 0.65,
-    size: 0.7 + random() * 0.5,
+    speed: isBaby ? 1.2 + random() * 0.6 : 0.35 + random() * 0.65,
+    size,
     nextFish: 5 + random() * 20,
     fishStage: null,
     carryingFish: false,
     activity: role === 'resting' ? 'resting' : 'wandering',
     activityUntil: 0,
     nextDecision: 1 + random() * 5,
+    ringPhase: random() * Math.PI * 2,
+    nextAdultPlay: 8 + random() * 10,
+    invitedAdult: null,
+    playmate: null,
+    playingUntil: 0,
+    slideVelocityX: 0,
+    slideVelocityZ: 0,
+    slopeGradientX: 0,
+    slopeGradientZ: 0,
+    nextSlopeCheck: 0,
     carry: null,
     slot: null,
     haulStage: null,
@@ -275,7 +290,7 @@ function makeFishPile(x, z, random) {
   const group = new THREE.Group();
   for (let index = 0; index < 8; index++) {
     const fish = makeFishSprite(Math.floor(random() * FISH_COLORS.length));
-    fish.scale.set(2.8, 1.05, 1);
+    fish.scale.set(5.6, 2.1, 1);
     fish.position.set((index % 3 - 1) * 1.5, Math.floor(index / 3) * 0.55, (index % 2 - 0.5) * 0.9);
     fish.material.rotation = (random() - 0.5) * 0.45;
     fish.visible = false;
@@ -463,6 +478,74 @@ function disruptPenguin(state, duck, elapsedTime) {
   state.nextDecision = state.duckDisturbedUntil;
 }
 
+function distanceToRoute(x, z, fromX, fromZ, toX, toZ) {
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  const lengthSquared = dx * dx + dz * dz;
+  const progress = lengthSquared ? THREE.MathUtils.clamp(((x - fromX) * dx + (z - fromZ) * dz) / lengthSquared, 0, 1) : 0;
+  return Math.hypot(x - (fromX + progress * dx), z - (fromZ + progress * dz));
+}
+
+function choosePlaySpot(site, babies, adults, elapsedTime) {
+  const leader = babies[0];
+  const previous = site.playSpot;
+  const cycle = previous ? previous.cycle + 1 : 0;
+  const random = createRandom(worldSeedHash ^ hashSeed(site.key) ^ Math.imul(cycle + 1, 0x9e3779b9));
+  let best = null;
+  let bestClearance = PLAY_CLEARANCE;
+  for (let attempt = 0; attempt < 48; attempt++) {
+    const angle = random() * Math.PI * 2;
+    const distance = 42 + random() * 18;
+    const x = leader.colonyX + Math.cos(angle) * distance;
+    const z = leader.colonyZ + Math.sin(angle) * distance;
+    if (previous && Math.hypot(x - previous.x, z - previous.z) < 25) continue;
+    let clearance = Math.min(
+      Math.hypot(x - leader.colonyX, z - leader.colonyZ) - 12,
+      Math.hypot(x - site.poolX, z - site.poolZ) - 7,
+      Math.hypot(x - site.pileX, z - site.pileZ) - 10,
+      distanceToRoute(x, z, site.poolX, site.poolZ, site.fishX, site.fishZ),
+      distanceToRoute(x, z, site.pileX, site.pileZ, site.buildOriginX, site.buildOriginZ)
+    );
+    for (const slot of site.buildSlots) clearance = Math.min(clearance, Math.hypot(x - slot.x, z - slot.z) - BLOCK_SIZE);
+    for (const adult of adults) {
+      if (adult.playmate?.isBaby && adult.playingUntil > elapsedTime) continue;
+      clearance = Math.min(clearance, Math.hypot(x - adult.x, z - adult.z) - 4);
+    }
+    if (clearance > bestClearance) {
+      bestClearance = clearance;
+      best = { x, z, cycle, nextChange: elapsedTime + PLAY_SPOT_INTERVAL };
+    }
+  }
+  return best;
+}
+
+function updateBabyPlay(state, elapsedTime, babies, site) {
+  state.activity = 'playing';
+  const leader = babies[0] ?? state;
+  const ringIndex = Math.max(0, babies.indexOf(state));
+  const ringRadius = 3.5 + (1 - Math.cos((elapsedTime + leader.ringPhase) * Math.PI / 10)) * 2.75;
+  const angle = ringIndex / Math.max(1, babies.length) * Math.PI * 2 + elapsedTime * 0.08;
+  state.targetX = site.playSpot.x + Math.cos(angle) * ringRadius;
+  state.targetZ = site.playSpot.z + Math.sin(angle) * ringRadius;
+
+  if (state.invitedAdult && elapsedTime >= state.invitedAdult.playingUntil) {
+    if (state.invitedAdult.playmate === state) state.invitedAdult.playmate = null;
+    state.invitedAdult = null;
+  }
+  if (ringIndex === 0 && elapsedTime >= state.nextAdultPlay) {
+    state.nextAdultPlay = elapsedTime + 14 + Math.random() * 20;
+    if (Math.random() < 0.16) {
+      const adults = activeActors.filter(actor => !actor.isBaby && actor.key === state.key && !actor.fishStage && !actor.chasingDuck && !actor.playmate);
+      const adult = adults.find(actor => Math.hypot(actor.x - site.playSpot.x, actor.z - site.playSpot.z) < 24);
+      if (adult) {
+        state.invitedAdult = adult;
+        adult.playmate = state;
+        adult.playingUntil = elapsedTime + 3.5;
+      }
+    }
+  }
+}
+
 // A block that popped onto its tower joins it; any other pop is left to the physics.
 function finishHaul(state) {
   const block = state.carry;
@@ -529,7 +612,7 @@ function updateSites(delta) {
 }
 
 function updateFishing(state, site, elapsedTime) {
-  if (!state.fishStage && site.fishCount < 8 && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
+  if (!state.isBaby && !state.fishStage && site.fishCount < 8 && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
     releaseHaul(state);
     state.fishStage = 'outbound';
     state.carryingFish = false;
@@ -668,12 +751,35 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
 
   updateSites(delta);
 
+  const babiesByColony = new Map();
+  const adults = [];
+  for (const state of activeActors) {
+    if (!state.isBaby) {
+      adults.push(state);
+      continue;
+    }
+    if (!babiesByColony.has(state.key)) babiesByColony.set(state.key, []);
+    babiesByColony.get(state.key).push(state);
+  }
+  for (const [key, babies] of babiesByColony) {
+    const site = colonySites.get(key);
+    if (!site) continue;
+    const spot = site.playSpot;
+    const constructionNearby = spot && site.buildSlots.some(slot => Math.hypot(spot.x - slot.x, spot.z - slot.z) < PLAY_CLEARANCE + BLOCK_SIZE);
+    if ((!spot && elapsedTime >= (site.nextPlaySpotAttempt ?? 0)) || (spot && (elapsedTime >= spot.nextChange || constructionNearby))) {
+      site.playSpot = choosePlaySpot(site, babies, adults, elapsedTime) ?? (constructionNearby ? null : spot);
+      site.nextPlaySpotAttempt = elapsedTime + 5;
+      if (site.playSpot && site.playSpot === spot) site.playSpot.nextChange = elapsedTime + 2;
+    }
+  }
+
   for (const state of activeActors) {
     if (!state.mesh) continue;
 
     const chasingDuck = state.chasingDuck && elapsedTime < state.chaseUntil ? state.chasingDuck : null;
     if (state.chasingDuck && !chasingDuck) state.chasingDuck = null;
-    const fishing = !chasingDuck && !(elapsedTime < state.duckDisturbedUntil) && colonySites.has(state.key) && updateFishing(state, colonySites.get(state.key), elapsedTime);
+    const playmate = !state.isBaby && state.playingUntil > elapsedTime && state.playmate?.isBaby ? state.playmate : null;
+    const fishing = !state.isBaby && !playmate && !chasingDuck && !(elapsedTime < state.duckDisturbedUntil) && colonySites.has(state.key) && updateFishing(state, colonySites.get(state.key), elapsedTime);
     if (elapsedTime < state.duckDisturbedUntil) {
       state.activity = 'fleeing';
     } else if (chasingDuck) {
@@ -681,6 +787,20 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
       state.activity = 'chasing';
       state.targetX = chasingDuck.x;
       state.targetZ = chasingDuck.z;
+    } else if (playmate) {
+      releaseHaul(state);
+      state.activity = 'playing';
+      const angle = elapsedTime * 1.4 + state.phase + Math.PI;
+      state.targetX = playmate.x + Math.cos(angle) * 3.2;
+      state.targetZ = playmate.z + Math.sin(angle) * 3.2;
+    } else if (state.isBaby) {
+      const site = colonySites.get(state.key);
+      if (site?.playSpot) updateBabyPlay(state, elapsedTime, babiesByColony.get(state.key) ?? [], site);
+      else {
+        state.activity = 'resting';
+        state.targetX = state.x;
+        state.targetZ = state.z;
+      }
     } else if (!fishing && state.role === 'worker' && colonySites.has(state.key)) {
       updateHaul(state, elapsedTime);
     } else if (!fishing && elapsedTime >= state.nextDecision) {
@@ -702,11 +822,50 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const inWaterAnimation = state.fishStage === 'diving' || state.fishStage === 'emerging';
     const moving = distance > 0.05 && state.activity !== 'resting' && !inWaterAnimation;
     if (moving) {
-      const speed = chasingDuck ? 1.8 : state.carry ? HAUL_SPEED : state.speed;
+      const speed = chasingDuck ? 3.4 : state.carry ? HAUL_SPEED : state.speed;
       const movement = speed * delta;
       state.x += (deltaX / distance) * Math.min(movement, distance);
       state.z += (deltaZ / distance) * Math.min(movement, distance);
       state.heading = Math.atan2(deltaX, deltaZ);
+    }
+
+    if (elapsedTime >= state.nextSlopeCheck) {
+      const sampleDistance = 2;
+      state.slopeGradientX = (heightAt(state.x + sampleDistance, state.z) - heightAt(state.x - sampleDistance, state.z)) / (sampleDistance * 2);
+      state.slopeGradientZ = (heightAt(state.x, state.z + sampleDistance) - heightAt(state.x, state.z - sampleDistance)) / (sampleDistance * 2);
+      state.nextSlopeCheck = elapsedTime + 0.2;
+    }
+    const slopeStrength = Math.hypot(state.slopeGradientX, state.slopeGradientZ);
+    if (slopeStrength > 0.08) {
+      state.slideVelocityX -= state.slopeGradientX * 4.5 * delta;
+      state.slideVelocityZ -= state.slopeGradientZ * 4.5 * delta;
+      const slideSpeed = Math.hypot(state.slideVelocityX, state.slideVelocityZ);
+      const slideLimit = Math.min(2.2, (slopeStrength - 0.08) * 14);
+      if (slideSpeed > slideLimit && slideSpeed > 0) {
+        state.slideVelocityX *= slideLimit / slideSpeed;
+        state.slideVelocityZ *= slideLimit / slideSpeed;
+      }
+    } else {
+      state.slideVelocityX *= Math.exp(-3 * delta);
+      state.slideVelocityZ *= Math.exp(-3 * delta);
+    }
+    state.x += state.slideVelocityX * delta;
+    state.z += state.slideVelocityZ * delta;
+
+    if (!state.isBaby && !playmate) {
+      for (const [key] of babiesByColony) {
+        const spot = colonySites.get(key)?.playSpot;
+        if (!spot) continue;
+        const dx = state.x - spot.x;
+        const dz = state.z - spot.z;
+        const distanceSquared = dx * dx + dz * dz;
+        if (distanceSquared >= PLAY_CLEARANCE * PLAY_CLEARANCE) continue;
+        const distance = Math.sqrt(distanceSquared);
+        const directionX = distance > 0.01 ? dx / distance : 1;
+        const directionZ = distance > 0.01 ? dz / distance : 0;
+        state.x = spot.x + directionX * PLAY_CLEARANCE;
+        state.z = spot.z + directionZ * PLAY_CLEARANCE;
+      }
     }
 
     const cameraRight = camera.matrixWorld.elements;
@@ -740,8 +899,10 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
       diveOffset = -4.6 * state.size * (1 - rise) + hop;
       diveRotation = shake;
     }
-    state.mesh.material.rotation = diveRotation;
-    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + diveOffset + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
+    const playWiggle = state.activity === 'playing' ? Math.sin(elapsedTime * 7 + state.phase) * 0.12 : 0;
+    const playHop = state.activity === 'playing' ? Math.abs(Math.sin(elapsedTime * 5 + state.phase)) * 0.45 : 0;
+    state.mesh.material.rotation = diveRotation + playWiggle;
+    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + diveOffset + playHop + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
     state.mesh.visible = visible;
     const carriedFish = state.mesh.children[0];
     carriedFish.visible = state.carryingFish && state.fishStage !== 'diving';
