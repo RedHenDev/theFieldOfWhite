@@ -169,8 +169,8 @@ function clearPlacement(block) {
   for (const child of block.children) clearPlacement(child);
 }
 
-function releaseChildren(block, direction) {
-  for (const child of block.children) releaseChildren(child, direction);
+function releaseChildren(block, direction, fling = 0) {
+  for (const child of block.children) releaseChildren(child, direction, fling);
   block.children = [];
   block.parent = null;
   block.popStart = null;
@@ -179,10 +179,13 @@ function releaseChildren(block, direction) {
   block.releasing = { start: performance.now(), from: block.body.position.clone(), x: direction.x, z: direction.z };
   block.releaseLockUntil = performance.now() + 3000;
   block.frozenUntil = block.releaseLockUntil;
+  block.releaseVelocity = fling > 0
+    ? new CANNON.Vec3(direction.x * fling, 2 + fling * 0.2, direction.z * fling)
+    : null;
   setPhysicsEnabled(block, false);
 }
 
-export function toppleTower(block, direction) {
+export function toppleTower(block, direction, fling = 0) {
   if (block.parent || !block.children.length || block.collapsing) return;
   const blocks = [];
   function collect(current) {
@@ -195,7 +198,7 @@ export function toppleTower(block, direction) {
     current.buildOwner = null;
   }
   collect(block);
-  collapsingTowers.push({ blocks, direction, nextRelease: performance.now(), index: 0 });
+  collapsingTowers.push({ blocks, direction, fling, nextRelease: performance.now(), index: 0 });
 }
 
 function updateCollapsingTowers() {
@@ -208,7 +211,7 @@ function updateCollapsingTowers() {
     const side = collapse.index % 2 === 0 ? 1 : -1;
     const direction = new THREE.Vector3(collapse.direction.x - collapse.direction.z * side * 0.6, 0, collapse.direction.z + collapse.direction.x * side * 0.6).normalize();
     block.collapsing = false;
-    releaseChildren(block, direction);
+    releaseChildren(block, direction, collapse.fling);
     collapse.index++;
     collapse.nextRelease = now + COLLAPSE_INTERVAL_MS;
     if (collapse.index === collapse.blocks.length) collapsingTowers.splice(index, 1);
@@ -344,6 +347,12 @@ export function updateIceBlocks() {
       if (progress === 1) {
         block.releasing = null;
         setPhysicsEnabled(block, true);
+        if (block.releaseVelocity) {
+          block.body.velocity.copy(block.releaseVelocity);
+          block.body.angularFactor.set(1, 1, 1);
+          block.body.angularVelocity.set(block.releaseVelocity.z * 0.35, 3.5, -block.releaseVelocity.x * 0.35);
+          block.releaseVelocity = null;
+        }
       }
       if (!block.visualRotation) block.visualRotation = new THREE.Euler();
       applyMesh(block);

@@ -18,21 +18,29 @@ Open the URL printed by Vite. Enter a three-emoji seed or use the suggested rand
 - Move the mouse over an ice block to push it across the terrain.
 - Push the base of a stack to move it, or touch an upper block to send it and the blocks above it falling.
 - Ice blocks slide downhill and periodically spawn beside the glacier.
-- Penguins form persistent colonies, build walls, pyramids and bridges, and fish in icy pools. Ducks can steal their catch.
+- Penguins form persistent colonies, build walls, pyramids and bridges, dive for bright-colored fish, and grow colony piles. Ducks can raid piles and fling builds apart.
 
 The terrain and colonies are procedurally generated from the entered seed.
 
+## Cool worlds...
+
+🥶🧤🪩 - nice sheltered colonies at start.
+
 ## Future Ideas
+
+0 refine penguin dive into pools. Small hop, then forward dive with rotation matching facing direction; swim upward with a little hop and shake on return. DONE
+
+0 Let's try fish sprites  larger, and 
 
 0 named terrain regions and region-aware colony discovery. Map page?
 
 0 penguins can slip down slopes (not ducks?)
 
-0 fishing and collecting fish needs to be more visible
+0X fishing and collecting fish needs to be more visible. DONE
 
 0 baby penguins chasing each other playfully
 
-0 ducks more obviously destructive: flinging around ice-blocks; fish theft: quickly running in and grabbing loads of fish from a pile once sufficiently large, dashing away with swag. Penguins should try to pursue, but ducks able to get away with their burst of speed that the penguins lack (plus no mechanic for penguins to steal back fish).
+0 ducks more obviously destructive: flinging around ice-blocks; fish theft: quickly running in and grabbing loads of fish from a pile once sufficiently large, dashing away with swag. Penguins should try to pursue, but ducks able to get away with their burst of speed that the penguins lack (plus no mechanic for penguins to steal back fish). DONE
 
 0 terrain co-ordinate system. Perhaps using names of areas procedurally, rather than just numbers.
 

@@ -5,6 +5,7 @@ import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
 import { resetDucks, updateDucks } from './ducks.js';
 import { disposeIcePool, makeIcePool } from '../world/icePools.js';
+import { FISH_COLORS, makeFishSprite } from './fish.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -13,8 +14,6 @@ const STREAM_UNLOAD_RADIUS = 5;
 const SPRITE_POOL_LIMIT = 300;
 
 const actorPool = [];
-const carriedFishGeometry = new THREE.SphereGeometry(0.07, 8, 6);
-const carriedFishMaterial = new THREE.MeshStandardMaterial({ color: '#80999b', metalness: 0.35, roughness: 0.4 });
 const penguinTexture = new THREE.TextureLoader().load(penguinWalkUrl, texture => {
   for (const { mesh, active } of actorPool) {
     mesh.material.map.image = texture.image;
@@ -114,9 +113,9 @@ function makePenguinSprite() {
   texture.repeat.set(0.25, 1);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
-  const fish = new THREE.Mesh(carriedFishGeometry, carriedFishMaterial);
-  fish.scale.set(2, 0.7, 0.8);
-  fish.position.set(0.28, -0.2, 0);
+  const fish = makeFishSprite();
+  fish.scale.set(0.42, 0.16, 1);
+  fish.position.set(0.3, -0.2, 0.03);
   fish.visible = false;
   sprite.add(fish);
   sprite.scale.set(7.5, 7.5, 1);
@@ -272,15 +271,14 @@ function makeActorState(x, z, index, random, colonyType, layout, colonySize = 1,
   };
 }
 
-function makeFishPile(x, z) {
+function makeFishPile(x, z, random) {
   const group = new THREE.Group();
-  const geometry = new THREE.SphereGeometry(0.65, 8, 6);
-  const material = new THREE.MeshStandardMaterial({ color: '#7d9499', metalness: 0.35, roughness: 0.4 });
   for (let index = 0; index < 8; index++) {
-    const fish = new THREE.Mesh(geometry, material);
-    fish.scale.set(1.7, 0.55, 0.65);
-    fish.position.set((index % 3 - 1) * 1.2, Math.floor(index / 3) * 0.55, (index % 2 - 0.5) * 1.1);
-    fish.rotation.y = index * 1.4;
+    const fish = makeFishSprite(Math.floor(random() * FISH_COLORS.length));
+    fish.scale.set(2.8, 1.05, 1);
+    fish.position.set((index % 3 - 1) * 1.5, Math.floor(index / 3) * 0.55, (index % 2 - 0.5) * 0.9);
+    fish.material.rotation = (random() - 0.5) * 0.45;
+    fish.visible = false;
     group.add(fish);
   }
   group.position.set(x, heightAt(x, z) + 0.5, z);
@@ -360,9 +358,9 @@ function ensureColonySite(key, states) {
     mesh: makeIcePool(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10, 9, random, true),
     pool: makeIcePool(poolX, poolZ, 7, random),
     poolX, poolZ, fishX, fishZ,
-    fishPile: makeFishPile(fishX, fishZ),
+    fishPile: makeFishPile(fishX, fishZ, random),
     fishCount: 0,
-    fishTimer: 18,
+    fishColors: [],
     calveTimer: CALVE_SECONDS
   };
   colonySites.set(key, site);
@@ -427,8 +425,7 @@ export function clearActors() {
     disposeIcePool(site.mesh);
     disposeIcePool(site.pool);
     scene.remove(site.fishPile);
-    site.fishPile.children[0].geometry.dispose();
-    site.fishPile.children[0].material.dispose();
+    site.fishPile.children.forEach(fish => fish.material.dispose());
   }
   colonySites.clear();
   activeCells.clear();
@@ -452,6 +449,7 @@ function releaseHaul(state) {
 
 function disruptPenguin(state, duck, elapsedTime) {
   releaseHaul(state);
+  state.chasingDuck = null;
   state.fishStage = null;
   state.carryingFish = false;
   state.nextFish = elapsedTime + 20;
@@ -519,12 +517,10 @@ function updateSites(delta) {
     } else {
       site.completedAt = null;
     }
-    site.fishTimer -= delta;
-    if (site.fishTimer <= 0) {
-      site.fishCount = Math.max(0, site.fishCount - 1);
-      site.fishTimer = 18;
-    }
-    site.fishPile.children.forEach((fish, index) => { fish.visible = index < site.fishCount; });
+    site.fishPile.children.forEach((fish, index) => {
+      fish.visible = index < site.fishCount;
+      if (fish.visible) fish.material.color.set(FISH_COLORS[site.fishColors[index]]);
+    });
     site.calveTimer -= delta;
     if (site.calveTimer > 0) continue;
     site.calveTimer = CALVE_SECONDS;
@@ -533,9 +529,11 @@ function updateSites(delta) {
 }
 
 function updateFishing(state, site, elapsedTime) {
-  if (!state.fishStage && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
+  if (!state.fishStage && site.fishCount < 8 && state.index % 4 === 0 && elapsedTime >= state.nextFish) {
     releaseHaul(state);
     state.fishStage = 'outbound';
+    state.carryingFish = false;
+    state.fishColor = null;
   }
   if (!state.fishStage) return false;
   state.activity = 'fishing';
@@ -544,19 +542,30 @@ function updateFishing(state, site, elapsedTime) {
     state.targetZ = site.poolZ;
     if (Math.hypot(state.x - site.poolX, state.z - site.poolZ) < 1) {
       state.fishStage = 'diving';
-      state.diveUntil = elapsedTime + 3 + Math.random() * 4;
+      state.diveStarted = elapsedTime;
+      state.diveUntil = elapsedTime + 2.6;
+      const cameraRight = camera.matrixWorld.elements;
+      const facingRight = Math.sin(state.heading) * cameraRight[0] + Math.cos(state.heading) * cameraRight[2] >= 0;
+      state.diveRotationDirection = facingRight ? -1 : 1;
     }
   } else if (state.fishStage === 'diving') {
     if (elapsedTime >= state.diveUntil) {
-      state.fishStage = 'returning';
+      state.fishStage = 'emerging';
+      state.emergeStarted = elapsedTime;
+      state.emergeUntil = elapsedTime + 0.9;
       state.carryingFish = true;
+      state.fishColor = Math.floor(Math.random() * FISH_COLORS.length);
     }
-  } else {
+  } else if (state.fishStage === 'emerging') {
+    if (elapsedTime >= state.emergeUntil) state.fishStage = 'returning';
+  } else if (state.fishStage === 'returning') {
     state.targetX = site.fishX;
     state.targetZ = site.fishZ;
     if (Math.hypot(state.x - site.fishX, state.z - site.fishZ) < 2) {
-      site.fishCount = Math.min(8, site.fishCount + 1);
+      site.fishColors.push(state.fishColor);
+      site.fishCount = site.fishColors.length;
       state.carryingFish = false;
+      state.fishColor = null;
       state.fishStage = null;
       state.nextFish = elapsedTime + 20 + Math.random() * 20;
     }
@@ -662,9 +671,16 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
   for (const state of activeActors) {
     if (!state.mesh) continue;
 
-    const fishing = !(elapsedTime < state.duckDisturbedUntil) && colonySites.has(state.key) && updateFishing(state, colonySites.get(state.key), elapsedTime);
+    const chasingDuck = state.chasingDuck && elapsedTime < state.chaseUntil ? state.chasingDuck : null;
+    if (state.chasingDuck && !chasingDuck) state.chasingDuck = null;
+    const fishing = !chasingDuck && !(elapsedTime < state.duckDisturbedUntil) && colonySites.has(state.key) && updateFishing(state, colonySites.get(state.key), elapsedTime);
     if (elapsedTime < state.duckDisturbedUntil) {
       state.activity = 'fleeing';
+    } else if (chasingDuck) {
+      releaseHaul(state);
+      state.activity = 'chasing';
+      state.targetX = chasingDuck.x;
+      state.targetZ = chasingDuck.z;
     } else if (!fishing && state.role === 'worker' && colonySites.has(state.key)) {
       updateHaul(state, elapsedTime);
     } else if (!fishing && elapsedTime >= state.nextDecision) {
@@ -683,9 +699,10 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const deltaX = state.targetX - state.x;
     const deltaZ = state.targetZ - state.z;
     const distance = Math.hypot(deltaX, deltaZ);
-    const moving = distance > 0.05 && state.activity !== 'resting' && state.fishStage !== 'diving';
+    const inWaterAnimation = state.fishStage === 'diving' || state.fishStage === 'emerging';
+    const moving = distance > 0.05 && state.activity !== 'resting' && !inWaterAnimation;
     if (moving) {
-      const speed = state.carry ? HAUL_SPEED : state.speed;
+      const speed = chasingDuck ? 1.8 : state.carry ? HAUL_SPEED : state.speed;
       const movement = speed * delta;
       state.x += (deltaX / distance) * Math.min(movement, distance);
       state.z += (deltaZ / distance) * Math.min(movement, distance);
@@ -701,9 +718,34 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
 
     state.mesh.position.x = state.x;
     state.mesh.position.z = state.z;
-    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
-    state.mesh.visible = Boolean(penguinTexture.image) && state.fishStage !== 'diving';
-    state.mesh.children[0].visible = state.carryingFish;
+    let diveOffset = 0;
+    let diveRotation = 0;
+    let visible = Boolean(penguinTexture.image);
+    if (state.fishStage === 'diving') {
+      const progress = THREE.MathUtils.clamp((elapsedTime - state.diveStarted) / 0.9, 0, 1);
+      const hopProgress = THREE.MathUtils.clamp(progress / 0.25, 0, 1);
+      const sinkProgress = THREE.MathUtils.clamp((progress - 0.18) / 0.7, 0, 1);
+      const turnProgress = THREE.MathUtils.clamp((progress - 0.08) / 0.55, 0, 1);
+      const easedSink = sinkProgress * sinkProgress * (3 - 2 * sinkProgress);
+      const easedTurn = turnProgress * turnProgress * (3 - 2 * turnProgress);
+      const hop = Math.sin(hopProgress * Math.PI) * 0.9 * state.size;
+      diveOffset = hop - 4.6 * state.size * easedSink;
+      diveRotation = state.diveRotationDirection * Math.PI / 2 * easedTurn;
+      if (progress > 0.82) visible = false;
+    } else if (state.fishStage === 'emerging') {
+      const progress = THREE.MathUtils.clamp((elapsedTime - state.emergeStarted) / 0.9, 0, 1);
+      const rise = 1 - Math.pow(1 - progress, 3);
+      const hop = 0.48 * state.size * Math.pow(Math.sin(Math.PI * progress), 2);
+      const shake = Math.sin(progress * Math.PI * 8) * 0.12 * Math.sin(Math.PI * progress);
+      diveOffset = -4.6 * state.size * (1 - rise) + hop;
+      diveRotation = shake;
+    }
+    state.mesh.material.rotation = diveRotation;
+    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + diveOffset + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
+    state.mesh.visible = visible;
+    const carriedFish = state.mesh.children[0];
+    carriedFish.visible = state.carryingFish && state.fishStage !== 'diving';
+    if (state.fishColor !== null && state.fishColor !== undefined) carriedFish.material.color.set(FISH_COLORS[state.fishColor]);
   }
   updateDucks(elapsedTime, delta, cameraX, cameraZ, activeActors, disruptPenguin, [...colonySites.values()].filter(site => activeCells.has(site.key)));
 }

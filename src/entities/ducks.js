@@ -3,14 +3,19 @@ import { camera, scene } from '../core/scene.js';
 import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
 import { iceBlocks, toppleTower } from './iceBlocks.js';
+import { FISH_COLORS, makeFishSprite } from './fish.js';
 import duckWalkUrl from '../assets/ducky.png';
 
 const GROUP_SIZES = [1, 1, 1, 4, 3, 3];
 const DUCK_SPEED = 5;
+const DUCK_BURST_SPEED = 9.5;
 const DUCK_SPACING = 5;
 const SUSPEND_DISTANCE = 650;
 const RESUME_DISTANCE = 500;
 const TOWER_CONTACT_DISTANCE = 5;
+const FISH_RAID_THRESHOLD = 4;
+const PURSUIT_RADIUS = 70;
+const ESCAPE_DISTANCE = 75;
 const pool = [];
 const projected = new THREE.Vector3();
 const duckTexture = new THREE.TextureLoader().load(duckWalkUrl, texture => {
@@ -40,8 +45,16 @@ function acquireDuck() {
   mesh.scale.set(7.5, 7.5, 1);
   mesh.visible = false;
   mesh.userData.actorType = 'duck';
+  const stolenFishSprites = Array.from({ length: 5 }, (_, index) => {
+    const fish = makeFishSprite(index % FISH_COLORS.length);
+    fish.scale.set(0.35, 0.14, 1);
+    fish.position.set(-0.2 + index * 0.1, -0.36 - (index % 2) * 0.08, 0.04);
+    fish.visible = false;
+    mesh.add(fish);
+    return fish;
+  });
   scene.add(mesh);
-  const created = { mesh, assigned: true, active: false, x: 0, z: 0, heading: 0 };
+  const created = { mesh, assigned: true, active: false, x: 0, z: 0, heading: 0, stolenFishSprites };
   pool.push(created);
   return created;
 }
@@ -51,6 +64,7 @@ export function resetDucks(seed) {
     duck.assigned = false;
     duck.active = false;
     duck.mesh.visible = false;
+    duck.stolenFishSprites?.forEach(fish => { fish.visible = false; });
   }
   random = createRandom(hashSeed(seed) ^ 0xD0C5);
   groups = GROUP_SIZES.map(size => ({
@@ -60,7 +74,10 @@ export function resetDucks(seed) {
     nextDecision: 0,
     nextDisruption: 0,
     targetX: 0,
-    targetZ: 0
+    targetZ: 0,
+    raidStage: null,
+    raidColors: [],
+    pursuers: []
   }));
 }
 
@@ -120,12 +137,12 @@ function chooseTarget(group, penguins, cameraX, cameraZ, sites) {
   }
 }
 
-function moveDuck(duck, targetX, targetZ, delta) {
+function moveDuck(duck, targetX, targetZ, delta, speed) {
   const dx = targetX - duck.x;
   const dz = targetZ - duck.z;
   const distance = Math.hypot(dx, dz);
   if (distance < 0.1) return false;
-  const step = Math.min(distance, DUCK_SPEED * delta);
+  const step = Math.min(distance, speed * delta);
   duck.x += dx / distance * step;
   duck.z += dz / distance * step;
   duck.heading = Math.atan2(dx, dz);
@@ -142,6 +159,66 @@ function drawDuck(duck, moving, elapsedTime) {
   duck.mesh.position.set(duck.x, heightAt(duck.x, duck.z) + 4, duck.z);
   duck.active = true;
   duck.mesh.visible = Boolean(duckTexture.image);
+}
+
+function finishRaid(group, elapsedTime) {
+  const leader = group.ducks[0];
+  leader.stolenFishSprites.forEach(fish => { fish.visible = false; });
+  for (const penguin of group.pursuers) {
+    if (penguin.chasingDuck === leader) {
+      penguin.chasingDuck = null;
+      penguin.chaseUntil = 0;
+      penguin.nextDecision = elapsedTime;
+    }
+  }
+  group.raidStage = null;
+  group.raidColors = [];
+  group.pursuers = [];
+  group.nextDecision = elapsedTime;
+}
+
+function startRaid(group, site, elapsedTime, penguins) {
+  const leader = group.ducks[0];
+  const stolenCount = Math.min(site.fishCount, 3 + Math.floor(random() * 3));
+  group.raidColors = site.fishColors.splice(-stolenCount, stolenCount);
+  site.fishCount = site.fishColors.length;
+  group.raidStage = 'escape';
+  group.raidOrigin = { x: leader.x, z: leader.z };
+  group.raidEndsAt = elapsedTime + 18;
+
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const penguin of penguins) {
+    const distance = Math.hypot(penguin.x - leader.x, penguin.z - leader.z);
+    if (distance < nearestDistance) {
+      nearest = penguin;
+      nearestDistance = distance;
+    }
+  }
+  let escapeX = leader.x - site.fishX;
+  let escapeZ = leader.z - site.fishZ;
+  if (nearest) {
+    escapeX = leader.x - nearest.x;
+    escapeZ = leader.z - nearest.z;
+  }
+  const escapeLength = Math.hypot(escapeX, escapeZ) || 1;
+  group.targetX = leader.x + escapeX / escapeLength * 100;
+  group.targetZ = leader.z + escapeZ / escapeLength * 100;
+  group.nextDisruption = group.raidEndsAt;
+
+  const pursuers = penguins
+    .filter(penguin => penguin.role === 'worker' && !penguin.fishStage && !penguin.carryingFish && Math.hypot(penguin.x - site.fishX, penguin.z - site.fishZ) < PURSUIT_RADIUS)
+    .slice(0, 3);
+  group.pursuers = pursuers;
+  for (const penguin of pursuers) {
+    penguin.chasingDuck = leader;
+    penguin.chaseUntil = group.raidEndsAt;
+  }
+
+  leader.stolenFishSprites.forEach((fish, index) => {
+    if (index < group.raidColors.length) fish.material.color.set(FISH_COLORS[group.raidColors[index]]);
+    fish.visible = index < group.raidColors.length;
+  });
 }
 
 export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disruptPenguin, sites) {
@@ -161,7 +238,12 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
     if (!group.active && cameraDistance < RESUME_DISTANCE && group.ducks.every(duck => outsideView(duck.x, duck.z))) group.active = true;
     if (!group.active) continue;
 
-    if (elapsedTime >= group.nextDecision) {
+    if (group.raidStage === 'escape') {
+      const escaped = Math.hypot(leader.x - group.raidOrigin.x, leader.z - group.raidOrigin.z) >= ESCAPE_DISTANCE;
+      if (escaped || elapsedTime >= group.raidEndsAt) finishRaid(group, elapsedTime);
+    }
+
+    if (group.raidStage !== 'escape' && elapsedTime >= group.nextDecision) {
       chooseTarget(group, penguins, cameraX, cameraZ, sites);
       group.nextDecision = elapsedTime + 2;
     }
@@ -170,7 +252,8 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
       const previous = group.ducks[index - 1];
       const targetX = previous ? previous.x - Math.sin(previous.heading) * DUCK_SPACING : group.targetX;
       const targetZ = previous ? previous.z - Math.cos(previous.heading) * DUCK_SPACING : group.targetZ;
-      drawDuck(duck, moveDuck(duck, targetX, targetZ, delta), elapsedTime);
+      const speed = group.raidStage === 'escape' ? DUCK_BURST_SPEED : DUCK_SPEED;
+      drawDuck(duck, moveDuck(duck, targetX, targetZ, delta, speed), elapsedTime);
       for (const block of iceBlocks) {
         if (block.parent || !block.children.length || block.collapsing) continue;
         const dx = block.body.position.x - duck.x;
@@ -178,15 +261,14 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
         const distance = Math.hypot(dx, dz);
         if (distance > TOWER_CONTACT_DISTANCE) continue;
         const direction = distance > 0.01 ? { x: dx / distance, z: dz / distance } : { x: Math.sin(duck.heading), z: Math.cos(duck.heading) };
-        toppleTower(block, direction);
+        toppleTower(block, direction, 8.5);
       }
     }
 
     if (elapsedTime < group.nextDisruption) continue;
-    const fishSite = sites.find(site => site.fishCount > 0 && group.ducks.some(duck => Math.hypot(duck.x - site.fishX, duck.z - site.fishZ) < 5));
+    const fishSite = group.raidStage === 'escape' ? null : sites.find(site => site.fishCount >= FISH_RAID_THRESHOLD && Math.hypot(leader.x - site.fishX, leader.z - site.fishZ) < 6);
     if (fishSite) {
-      fishSite.fishCount--;
-      group.nextDisruption = elapsedTime + 3;
+      startRaid(group, fishSite, elapsedTime, penguins);
       continue;
     }
     for (const penguin of penguins) {
