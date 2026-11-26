@@ -43,7 +43,7 @@ export function makeIcePool(x, z, radius, random, egg = false) {
   cracks.setAttribute('position', new THREE.Float32BufferAttribute(crackVertices, 3));
   group.add(new THREE.LineSegments(cracks, new THREE.LineBasicMaterial({ color: '#75c3cf' })));
   if (egg) {
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.8, 2), new THREE.MeshPhysicalMaterial({ color: '#a2e8ef', emissive: '#3eabb7', emissiveIntensity: 0.25, roughness: 0.12, transmission: 0.65, thickness: 4, transparent: true, opacity: 0.65 }));
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.8, 2), new THREE.MeshPhysicalMaterial({ color: '#a2e8ef', emissive: '#3eabb7', emissiveIntensity: 0.25, roughness: 0.12, transmission: 0.65, thickness: 4, transparent: true, opacity: 0.75 }));
     mesh.scale.set(1, 1.4, 1);
     mesh.position.set(x, heightAt(x, z) + radius * 0.65, z);
     mesh.castShadow = true;

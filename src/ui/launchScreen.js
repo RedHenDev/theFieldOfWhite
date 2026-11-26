@@ -5,8 +5,8 @@ export function mountLaunchScreen(app, onLaunch) {
   app.innerHTML = `
   <div class="launch-screen" id="launchScreen">
     <form class="seed-dialog" id="seedForm">
-      <h1>FloeForm: Penguin vs Duck</h1>
-      <p>choose 3 emojis or 3 letters/numbers to SEED snowscape.</p>
+      <h1>SnowFloe: Penguin vs Duck</h1>
+      <p>choose 3 emojis (or 3 letters/numbers) to SEED snowscape</p>
       <div class="seed-row">
         <input class="seed-input" id="seedInput" aria-label="Three emoji seed" maxlength="9" autocomplete="off" />
         <button class="shuffle" id="shuffleSeed" type="button" title="Random seed" aria-label="Random seed">↻</button>

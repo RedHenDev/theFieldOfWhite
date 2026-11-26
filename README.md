@@ -26,9 +26,17 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 0 named terrain regions and region-aware colony discovery. Map page?
 
+0 penguins can slip down slopes (not ducks?)
+
+0 fishing and collecting fish needs to be more visible
+
+0 baby penguins chasing each other playfully
+
+0 ducks more obviously destructive: flinging around ice-blocks; fish theft: quickly running in and grabbing loads of fish from a pile once sufficiently large, dashing away with swag. Penguins should try to pursue, but ducks able to get away with their burst of speed that the penguins lack (plus no mechanic for penguins to steal back fish).
+
 0 terrain co-ordinate system. Perhaps using names of areas procedurally, rather than just numbers.
 
-0 Ducks should always knock towers over when encountered. Mechanic should be this: when contact with tower made, a sequence set in motion: starting with top block, all blocks topple off.
+0 Ducks should always knock towers over when encountered. Mechanic should be this: when contact with tower made, a sequence set in motion: starting with top block, all blocks topple off.DONE
 
 0 Jolty camera at start if we begin to pan.
 DONE
@@ -38,7 +46,7 @@ DONE
 0 Rethink user interaction with towers: if touch a stacked (i.e. non-ground-level) block, then it and the above blocks given force in X or Z dimension, enough so as to clear tower x,z co-ordinate, then, fall to ground with physics gravity or simulated gravity if simpler to avoid erratic forces. if user touches ground block in a stack, then the tower itself stays stable, but whole tower can be slid around as usual.
 DONE99
 
-0 Think deeper about the kinds of structures penguins could be making. Walls, cross beams (allow this via kinematic logic) and approximate pyramids. 
+0 Think deeper about the kinds of structures penguins could be making. Walls, cross beams (allow this via kinematic logic) and approximate pyramids.DONE99
 
 0 'Glacier eggs' transparent and larger, and always sitting in a cracked-edge ice pools with lovely glowing aqua-blue icy-water. DONE
 
