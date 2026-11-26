@@ -28,6 +28,12 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 ## Future Ideas
 
+0 smoothe camera (now that clipping guard working)
+
+0 if click penguin, then framed by thin purle line. Its name in little tag above -- light purple background with clear black test. First, I need to come up with a random naming system -- so that we combine simple elements that produce amusing little binomial names, e.g. 'Edward Smartly', 'Brin Winkles'. Relative to this, a performant datasystem that records names for this session, so that if user returns to certain areas, then same names found. Indeed, if playing again after browser closes, same seed to result in same names for penguins -- giving sense of world and penguin persistence.
+
+0 if we wander far, do we still periodically encounter ducks?
+
 0 Easter egg ideas: star wars characters, han and luke and a bantha? anyway, apt to opening of empire strikes back
 + superman and his Fortress of Tranquility!
 
