@@ -5,8 +5,11 @@ import { initDragControls } from './input/dragControls.js';
 import { startAnimation } from './loop.js';
 import { mountLaunchScreen } from './ui/launchScreen.js';
 import { createWorld } from './world/world.js';
+import { initSound } from './audio/sounds.js';
 
 const app = document.querySelector('#app');
+
+initSound();
 
 const initialSeed = mountLaunchScreen(app, seed => {
   createWorld(seed);

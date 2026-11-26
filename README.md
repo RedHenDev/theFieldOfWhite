@@ -28,6 +28,10 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 ## Future Ideas
 
+0 Key idea: user can create own blueprints for new ice-block structures. All colonies will aim to make this. If compete, them move on to make various of the other builds as already established. This will need a dedicated editor page.
+
+0 Still can't hear honks and quacks.DONE
+
 0 refine penguin dive into pools. Small hop, then forward dive with rotation matching facing direction; swim upward with a little hop and shake on return. DONE
 
 0 Let's try fish sprites 2x larger.DONE
@@ -35,7 +39,7 @@ The terrain and colonies are procedurally generated from the entered seed.
 0 named terrain regions and region-aware colony discovery. Map page?
 
 0 penguins can slip down slopes (not ducks?)
-DONE
+BUG (can't see this behaviour)
 
 0 fishing and collecting fish needs to be more visible. DONE
 

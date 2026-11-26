@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { camera, renderer } from '../core/scene.js';
 import { iceBlocks, touchBlock } from '../entities/iceBlocks.js';
+import { playBlockPush } from '../audio/sounds.js';
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -137,6 +138,7 @@ export function initDragControls() {
 
     pushDirection.y = 0;
     pushDirection.normalize();
+    playBlockPush(pushedBlock.body.position.x, pushedBlock.body.position.z);
     if (!touchBlock(pushedBlock, pushDirection)) {
       pushedBlock.userDragging = false;
       pushedBlock = null;

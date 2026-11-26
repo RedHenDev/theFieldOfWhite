@@ -6,6 +6,7 @@ import { createRandom, hashSeed } from '../utils/random.js';
 import { resetDucks, updateDucks } from './ducks.js';
 import { disposeIcePool, makeIcePool } from '../world/icePools.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
+import { updatePenguinSounds } from '../audio/sounds.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -908,6 +909,7 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     carriedFish.visible = state.carryingFish && state.fishStage !== 'diving';
     if (state.fishColor !== null && state.fishColor !== undefined) carriedFish.material.color.set(FISH_COLORS[state.fishColor]);
   }
+  updatePenguinSounds(elapsedTime, activeActors);
   updateDucks(elapsedTime, delta, cameraX, cameraZ, activeActors, disruptPenguin, [...colonySites.values()].filter(site => activeCells.has(site.key)));
 }
 

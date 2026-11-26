@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import { scene } from '../core/scene.js';
 import { physics } from '../core/physics.js';
 import { heightAt } from '../world/terrain.js';
+import { playIceCollision } from '../audio/sounds.js';
 
 export const iceBlocks = [];
 
@@ -57,6 +58,11 @@ export function makeIceBlock(x, z, random) {
   blockByBody.set(body, block);
   body.addEventListener('collide', event => {
     const struck = blockByBody.get(event.body);
+    if (struck) {
+      const velocity = event.body.velocity;
+      const speed = Math.hypot(body.velocity.x - velocity.x, body.velocity.y - velocity.y, body.velocity.z - velocity.z);
+      if (speed >= 0.8) playIceCollision(body.position.x, body.position.z, speed);
+    }
     if (struck && body.velocity.length() >= IMPACT_SPEED) pendingCollisions.push([block, struck]);
   });
   return block;
@@ -200,7 +206,7 @@ export function tossLooseBlock(block, direction, speed = 6) {
   block.spinUntil = now + 1500;
   setPhysicsEnabled(block, true);
   block.body.angularFactor.set(1, 1, 1);
-  block.body.velocity.set(x * speed, 5.5, z * speed);
+  block.body.velocity.set(x * speed, 5.5 * speed / 6.5, z * speed);
   block.body.angularVelocity.set(z * 2.8, 2.5, -x * 2.8);
   return true;
 }

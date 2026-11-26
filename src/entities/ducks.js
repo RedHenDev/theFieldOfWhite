@@ -4,9 +4,10 @@ import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
 import { iceBlocks, toppleTower, tossLooseBlock } from './iceBlocks.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
+import { updateDuckSound } from '../audio/sounds.js';
 import duckWalkUrl from '../assets/ducky.png';
 
-const GROUP_SIZES = [2, 2, 2, 8, 6, 6];
+const GROUP_SIZES = [2, 2, 2, 6, 2, 6, 6];
 const DUCK_SPEED = 5;
 const DUCK_DASH_SPEED = 10.5;
 const DUCK_BURST_SPEED = 13.5;
@@ -205,7 +206,7 @@ function tossNearbyBlock(group, elapsedTime) {
   const dx = nearestBlock.body.position.x - duck.x;
   const dz = nearestBlock.body.position.z - duck.z;
   const distance = Math.hypot(dx, dz) || 1;
-  tossLooseBlock(nearestBlock, { x: dx / distance, z: dz / distance }, 6.5);
+  tossLooseBlock(nearestBlock, { x: dx / distance, z: dz / distance }, 26);
 }
 
 function finishRaid(group, elapsedTime) {
@@ -271,6 +272,8 @@ function startRaid(group, site, elapsedTime, penguins) {
 
 export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disruptPenguin, sites) {
   camera.updateMatrixWorld();
+  let nearestDuck = null;
+  let nearestDuckDistance = Infinity;
   for (const group of groups) {
     if (!group.initialized) spawnGroup(group, cameraX, cameraZ);
     if (!group.initialized) continue;
@@ -285,6 +288,11 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
     }
     if (!group.active && cameraDistance < RESUME_DISTANCE && group.ducks.every(duck => outsideView(duck.x, duck.z))) group.active = true;
     if (!group.active) continue;
+
+    if (cameraDistance < nearestDuckDistance) {
+      nearestDuck = leader;
+      nearestDuckDistance = cameraDistance;
+    }
 
     if (group.raidStage === 'escape') {
       const escaped = Math.hypot(leader.x - group.raidOrigin.x, leader.z - group.raidOrigin.z) >= ESCAPE_DISTANCE;
@@ -338,4 +346,5 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
       break;
     }
   }
+  if (nearestDuck) updateDuckSound(elapsedTime, nearestDuck.x, nearestDuck.z);
 }
