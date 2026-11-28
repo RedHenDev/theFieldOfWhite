@@ -7,6 +7,7 @@ import { panWithKeyboard } from './input/cameraControls.js';
 import { updateGlitter } from './world/glitter.js';
 import { updateSnowfall } from './world/snowfall.js';
 import { rebuildTerrainIfFar } from './world/terrain.js';
+import { updatePenguinSelection } from './ui/penguinSelection.js';
 
 export const clock = new THREE.Clock();
 
@@ -24,6 +25,7 @@ function animate() {
   updateGlitter(clock.elapsedTime);
   updateSnowfall(clock.elapsedTime);
   updateActors(clock.elapsedTime, delta, controls.target.x, controls.target.z);
+  updatePenguinSelection();
 
   renderer.render(scene, camera);
 }

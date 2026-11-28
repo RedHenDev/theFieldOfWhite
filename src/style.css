@@ -16,6 +16,32 @@ html, body, #app {
 
 canvas { display: block; }
 
+.penguin-selection {
+  position: fixed;
+  z-index: 5;
+  border: 1px solid #8653b1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.penguin-selection[hidden] { display: none; }
+
+.penguin-name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border: 1px solid #a87dc7;
+  border-radius: 3px;
+  background: #e9d8f6;
+  color: #17121b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .launch-screen {
   position: fixed;
   inset: 0;

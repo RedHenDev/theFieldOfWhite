@@ -7,6 +7,7 @@ import { resetDucks, updateDucks } from './ducks.js';
 import { disposeIcePool, makeIcePool } from '../world/icePools.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
 import { updatePenguinSounds } from '../audio/sounds.js';
+import { penguinName } from './penguinNames.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -25,7 +26,7 @@ const penguinTexture = new THREE.TextureLoader().load(penguinWalkUrl, texture =>
 penguinTexture.colorSpace = THREE.SRGBColorSpace;
 penguinTexture.magFilter = THREE.NearestFilter;
 penguinTexture.minFilter = THREE.NearestFilter;
-const activeActors = [];
+export const activeActors = [];
 const activeCells = new Map();
 const colonySnapshots = new Map();
 const colonySites = new Map();
@@ -235,6 +236,7 @@ function generateCell(cellX, cellZ) {
     }
   }
 
+  for (const state of states) state.name = penguinName(worldSeedHash, cellX, cellZ, state.index);
   return states;
 }
 

@@ -6,6 +6,7 @@ import { startAnimation } from './loop.js';
 import { mountLaunchScreen } from './ui/launchScreen.js';
 import { createWorld } from './world/world.js';
 import { initSound } from './audio/sounds.js';
+import { initPenguinSelection } from './ui/penguinSelection.js';
 
 const app = document.querySelector('#app');
 
@@ -21,6 +22,7 @@ app.prepend(renderer.domElement);
 
 initCameraControls();
 initDragControls();
+initPenguinSelection(app);
 
 createWorld(initialSeed);
 startAnimation();

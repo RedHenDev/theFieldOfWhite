@@ -14,6 +14,7 @@ Open the URL printed by Vite. Enter a three-emoji seed or use the suggested rand
 ## Controls
 
 - Drag empty snow or use WASD or arrow keys to pan; right-drag to orbit.
+- Click a penguin to see its name; click empty snow to deselect it. Names are determined by the world seed and remain the same when revisiting a colony or reopening that world.
 - Scroll or pinch to zoom while developing the viewing distance.
 - Move the mouse over an ice block to push it across the terrain.
 - Push the base of a stack to move it, or touch an upper block to send it and the blocks above it falling.
@@ -30,12 +31,12 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 0 smoothe camera (now that clipping guard working)
 
-0 if click penguin, then framed by thin purle line. Its name in little tag above -- light purple background with clear black test. First, I need to come up with a random naming system -- so that we combine simple elements that produce amusing little binomial names, e.g. 'Edward Smartly', 'Brin Winkles'. Relative to this, a performant datasystem that records names for this session, so that if user returns to certain areas, then same names found. Indeed, if playing again after browser closes, same seed to result in same names for penguins -- giving sense of world and penguin persistence.
+0 if click penguin, frame it and show its seed-persistent name. DONE
 
 0 if we wander far, do we still periodically encounter ducks?
 
 0 Easter egg ideas: star wars characters, han and luke and a bantha? anyway, apt to opening of empire strikes back
-+ superman and his Fortress of Tranquility!
+0 + superman and his Fortress of Tranquility!
 
 0 Key idea: user can create own blueprints for new ice-block structures. All colonies will aim to make this. If compete, them move on to make various of the other builds as already established. This will need a dedicated editor page.
 
