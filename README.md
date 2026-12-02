@@ -19,9 +19,17 @@ Open the URL printed by Vite. Enter a three-emoji seed or use the suggested rand
 - Move the mouse over an ice block to push it across the terrain.
 - Push the base of a stack to move it, or touch an upper block to send it and the blocks above it falling.
 - Ice blocks slide downhill and periodically spawn beside the glacier.
-- Penguins form persistent colonies, build walls, pyramids and bridges, dive for bright-colored fish, and grow colony piles. Ducks can raid piles and fling builds apart.
+- Penguins form persistent colonies, build walls, pyramids and bridges, dive for bright-colored fish, and grow colony piles. Ducks can raid piles and shove nearby blocks across the ground, bringing structures apart.
 
 The terrain and colonies are procedurally generated from the entered seed.
+
+## Blueprint editor
+
+Click the blocks button beside the seed badge while playing to open the blueprint editor over the world without interrupting it (Esc or "Back to the world" closes it, and unsaved edits are kept until the page reloads). Use it to design your own ice-block structure on a 9 x 9 grid, up to 6 layers high and 40 blocks. Blocks must touch face to face and at least one must sit on the ground. Saved blueprints live in your browser's local storage.
+
+Browse the portfolio to load built-in structures or your saved designs into the editor. Use New build to start a fresh design.
+
+Every colony builds each saved blueprint once, after the structure it is currently working on, and then returns to the built-in designs. Re-saving a blueprint makes colonies build the new version.
 
 ## Cool worlds...
 
@@ -29,7 +37,9 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 ## Future Ideas
 
-0 smoothe camera (now that clipping guard working)
+0 UI overhaul. Featuring little ducks and penguins.
+
+0 smoothe camera (now that clipping guard working) DONE
 
 0 if click penguin, frame it and show its seed-persistent name. DONE
 
@@ -38,7 +48,7 @@ The terrain and colonies are procedurally generated from the entered seed.
 0 Easter egg ideas: star wars characters, han and luke and a bantha? anyway, apt to opening of empire strikes back
 0 + superman and his Fortress of Tranquility!
 
-0 Key idea: user can create own blueprints for new ice-block structures. All colonies will aim to make this. If compete, them move on to make various of the other builds as already established. This will need a dedicated editor page.
+0 Key idea: user can create own blueprints for new ice-block structures. All colonies will aim to make this. If compete, them move on to make various of the other builds as already established. This will need a dedicated editor page. DONE
 
 0 Still can't hear honks and quacks.DONE
 

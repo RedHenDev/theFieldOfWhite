@@ -8,6 +8,7 @@ import { disposeIcePool, makeIcePool } from '../world/icePools.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
 import { updatePenguinSounds } from '../audio/sounds.js';
 import { penguinName } from './penguinNames.js';
+import { BUILT_IN_BLUEPRINTS, loadCustomBlueprints } from './blueprints.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -42,63 +43,31 @@ const PLAY_SPOT_INTERVAL = 120;
 const PLAY_CLEARANCE = 17;
 let worldSeedHash = 1779033703;
 
-function makeBlueprint(name, coordinates) {
-  const unique = [...new Map(coordinates.map(cell => [cell.join(':'), cell])).values()];
-  const nodes = [{ x: unique[0][0], y: unique[0][1], z: unique[0][2], parent: -1 }];
-  const remaining = unique.slice(1);
-  while (remaining.length) {
-    const index = remaining.findIndex(([x, y, z]) => nodes.some(node => Math.abs(node.x - x) + Math.abs(node.y - y) + Math.abs(node.z - z) === 1));
-    if (index < 0) throw new Error(`Disconnected penguin build blueprint: ${name}`);
-    const [x, y, z] = remaining.splice(index, 1)[0];
-    const parent = nodes.findIndex(node => Math.abs(node.x - x) + Math.abs(node.y - y) + Math.abs(node.z - z) === 1);
-    nodes.push({ x, y, z, parent });
-  }
-  return { name, nodes };
+function blueprintExtent(blueprint) {
+  return Math.max(...blueprint.nodes.map(node => Math.max(Math.abs(node.x), Math.abs(node.z))));
 }
 
-const BUILD_BLUEPRINTS = [
-  makeBlueprint('tower', [[0, 0, 0], [0, 1, 0], [0, 2, 0]]),
-  makeBlueprint('pavilion', [
-    ...[-1, 1].flatMap(x => [-1, 1].flatMap(z => [[x, 0, z], [x, 1, z]])),
-    ...[-1, 0, 1].flatMap(x => [-1, 0, 1].filter(z => Math.abs(x) === 1 || Math.abs(z) === 1).map(z => [x, 2, z]))
-  ]),
-  makeBlueprint('L wall', [
-    ...[0, 1, 2, 3].flatMap(x => [[x, 0, 0], [x, 1, 0]]),
-    [0, 0, 1], [0, 0, 2]
-  ]),
-  makeBlueprint('arch', [
-    ...[-1, 1].flatMap(x => [[x, 0, 0], [x, 1, 0]]),
-    [-1, 2, 0], [0, 2, 0], [1, 2, 0]
-  ]),
-  makeBlueprint('stair', [[0, 0, 0], [0, 1, 0], [0, 2, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0]]),
-  makeBlueprint('zigzag', [
-    [0, 0, 0], [1, 0, 0], [1, 0, 1], [2, 0, 1], [2, 0, 2], [3, 0, 2],
-    [0, 1, 0], [2, 1, 1], [3, 1, 2]
-  ]),
-  makeBlueprint('H hall', [
-    ...[-1, 1].flatMap(x => [[x, 0, 0], [x, 1, 0], [x, 2, 0]]),
-    [0, 1, 0]
-  ]),
-  makeBlueprint('ring fort', [
-    ...[-1, 0, 1].flatMap(x => [-1, 0, 1].filter(z => Math.abs(x) === 1 || Math.abs(z) === 1).map(z => [x, 0, z])),
-    [-1, 1, -1], [0, 1, -1], [1, 1, -1]
-  ]),
-  makeBlueprint('T wall', [
-    ...[-2, -1, 0, 1, 2].map(x => [x, 0, 0]),
-    [-1, 1, 0], [0, 1, 0], [1, 1, 0],
-    [0, 0, 1], [0, 0, 2]
-  ])
-];
+// Colonies build every saved custom blueprint once, then cycle through the built-in designs.
+function chooseBlueprint(site) {
+  const custom = loadCustomBlueprints().find(entry => !site.builtCustom.has(entry.id));
+  if (custom) {
+    site.builtCustom.add(custom.id);
+    return custom;
+  }
+  const blueprint = BUILT_IN_BLUEPRINTS[site.nextBuiltIn];
+  site.nextBuiltIn = (site.nextBuiltIn + 1) % BUILT_IN_BLUEPRINTS.length;
+  return blueprint;
+}
 
 function showcaseIndex(cellX, cellZ) {
   if (Math.abs(cellX) > 1 || Math.abs(cellZ) > 1) return -1;
   return (cellZ + 1) * 3 + cellX + 1;
 }
 
-function makeBuildSlots(originX, originZ, yaw, blueprintIndex) {
+function makeBuildSlots(originX, originZ, yaw, blueprint) {
   const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   const slots = [];
-  for (const node of BUILD_BLUEPRINTS[blueprintIndex].nodes) {
+  for (const node of blueprint.nodes) {
     const offset = new THREE.Vector3(node.x * BLOCK_SIZE, 0, node.z * BLOCK_SIZE).applyQuaternion(rotation);
     slots.push({
       x: originX + offset.x,
@@ -306,7 +275,7 @@ function makeFishPile(x, z, random) {
 }
 
 function makeShowcaseStructure(originX, originZ, blueprintIndex, random) {
-  const blueprint = BUILD_BLUEPRINTS[blueprintIndex];
+  const blueprint = BUILT_IN_BLUEPRINTS[blueprintIndex];
   const yaw = random() * Math.PI * 2;
   const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   const blocks = [];
@@ -358,7 +327,7 @@ function ensureColonySite(key, states) {
   const fishX = colonyState.colonyX - Math.cos(angle) * 7;
   const fishZ = colonyState.colonyZ - Math.sin(angle) * 7;
   const displayIndex = showcaseIndex(cellX, cellZ);
-  const blueprintIndex = displayIndex >= 0 ? displayIndex : Math.floor(random() * BUILD_BLUEPRINTS.length);
+  const builtInIndex = displayIndex >= 0 ? displayIndex : Math.floor(random() * BUILT_IN_BLUEPRINTS.length);
   const buildYaw = random() * Math.PI * 2;
   const buildDirection = angle + Math.PI / 2;
   const fishColors = Array.from({ length: 3 + Math.floor(random() * 3) }, () => Math.floor(random() * FISH_COLORS.length));
@@ -366,14 +335,16 @@ function ensureColonySite(key, states) {
     key,
     pileX,
     pileZ,
-    blueprintIndex,
+    nextBuiltIn: builtInIndex,
+    builtCustom: new Set(),
+    blueprint: null,
     buildYaw,
     buildOriginX: colonyState.colonyX,
     buildOriginZ: colonyState.colonyZ,
     buildDirectionX: Math.cos(buildDirection),
     buildDirectionZ: Math.sin(buildDirection),
     buildGeneration: 0,
-    buildSlots: makeBuildSlots(colonyState.colonyX, colonyState.colonyZ, buildYaw, blueprintIndex),
+    buildSlots: [],
     completedAt: null,
     mesh: makeIcePool(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10, 9, random, true),
     pool: makeIcePool(poolX, poolZ, 7, random),
@@ -384,6 +355,8 @@ function ensureColonySite(key, states) {
     fishTimer: 40 + random() * 20,
     calveTimer: CALVE_SECONDS
   };
+  site.blueprint = chooseBlueprint(site);
+  site.buildSlots = makeBuildSlots(colonyState.colonyX, colonyState.colonyZ, buildYaw, site.blueprint);
   colonySites.set(key, site);
   if (displayIndex >= 0) {
     const sampleX = colonyState.colonyX - site.buildDirectionX * 36;
@@ -596,11 +569,13 @@ function updateSites(delta) {
     if (site.buildSlots.every(slot => slot.block && slot.block.placedSlot === slot)) {
       if (site.completedAt === null) site.completedAt = performance.now();
       if (performance.now() - site.completedAt >= 6000) {
-        site.blueprintIndex = (site.blueprintIndex + 1) % BUILD_BLUEPRINTS.length;
+        const previousExtent = blueprintExtent(site.blueprint);
+        site.blueprint = chooseBlueprint(site);
         site.buildGeneration++;
-        site.buildOriginX += site.buildDirectionX * 30;
-        site.buildOriginZ += site.buildDirectionZ * 30;
-        site.buildSlots = makeBuildSlots(site.buildOriginX, site.buildOriginZ, site.buildYaw, site.blueprintIndex);
+        const advance = Math.max(30, (previousExtent + blueprintExtent(site.blueprint) + 1) * BLOCK_SIZE);
+        site.buildOriginX += site.buildDirectionX * advance;
+        site.buildOriginZ += site.buildDirectionZ * advance;
+        site.buildSlots = makeBuildSlots(site.buildOriginX, site.buildOriginZ, site.buildYaw, site.blueprint);
         site.completedAt = null;
       }
     } else {

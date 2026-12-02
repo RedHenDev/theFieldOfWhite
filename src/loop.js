@@ -3,7 +3,7 @@ import { controls, renderer, scene, camera, updateSun } from './core/scene.js';
 import { physics } from './core/physics.js';
 import { updateActors } from './entities/actors.js';
 import { updateIceBlocks } from './entities/iceBlocks.js';
-import { panWithKeyboard } from './input/cameraControls.js';
+import { panWithKeyboard, syncCameraToTerrain } from './input/cameraControls.js';
 import { updateGlitter } from './world/glitter.js';
 import { updateSnowfall } from './world/snowfall.js';
 import { rebuildTerrainIfFar } from './world/terrain.js';
@@ -20,6 +20,8 @@ function animate() {
 
   rebuildTerrainIfFar(controls.target.x, controls.target.z);
   panWithKeyboard(delta);
+  controls.update();
+  syncCameraToTerrain(delta);
 
   updateSun();
   updateGlitter(clock.elapsedTime);

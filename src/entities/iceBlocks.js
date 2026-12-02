@@ -193,25 +193,35 @@ function releaseChildren(block, direction, fling = 0) {
 }
 
 export function tossLooseBlock(block, direction, speed = 6) {
-  if (block.parent || block.children.length || block.placedSlot || block.buildOwner || block.userDragging || block.releasing || block.collapsing) return false;
+  if (block.releasing || block.collapsing || performance.now() < (block.duckTossedUntil ?? 0)) return false;
   const length = Math.hypot(direction.x, direction.z) || 1;
   const x = direction.x / length;
   const z = direction.z / length;
   const now = performance.now();
+  if (block.parent) {
+    block.parent.children = block.parent.children.filter(child => child !== block);
+    block.parent = null;
+  }
+  if (block.children.length) toppleTower(block, { x, z }, 0, true);
   clearPlacement(block);
   block.dragging = false;
   block.dragTarget = null;
+  block.userDragging = false;
+  block.buildOwner = null;
+  block.stacked = false;
+  block.popStart = null;
   block.duckTossedUntil = now + 1100;
   block.frozenUntil = now + 600;
-  block.spinUntil = now + 1500;
+  block.spinUntil = 0;
   setPhysicsEnabled(block, true);
-  block.body.angularFactor.set(1, 1, 1);
-  block.body.velocity.set(x * speed, 5.5 * speed / 6.5, z * speed);
-  block.body.angularVelocity.set(z * 2.8, 2.5, -x * 2.8);
+  block.body.angularFactor.set(0, 0, 0);
+  block.body.position.y = heightAt(block.body.position.x, block.body.position.z) + HALF_SIZE;
+  block.body.velocity.set(x * speed, 0, z * speed);
+  block.body.angularVelocity.set(0, 0, 0);
   return true;
 }
 
-export function toppleTower(block, direction, fling = 0) {
+export function toppleTower(block, direction, fling = 0, slideBase = false) {
   if (block.parent || !block.children.length || block.collapsing) return;
   const blocks = [];
   function collect(current) {
@@ -224,6 +234,10 @@ export function toppleTower(block, direction, fling = 0) {
     current.buildOwner = null;
   }
   collect(block);
+  if (slideBase) {
+    blocks.pop();
+    block.collapsing = false;
+  }
   collapsingTowers.push({ blocks, direction, fling, nextRelease: performance.now(), index: 0 });
 }
 
@@ -259,6 +273,14 @@ export function clearIceBlocks() {
 function syncIceToTerrain(block) {
   const position = block.body.position;
   const surface = heightAt(position.x, position.z);
+  if (performance.now() < (block.duckTossedUntil ?? 0)) {
+    position.y = surface + HALF_SIZE;
+    block.body.velocity.y = 0;
+    block.body.angularVelocity.set(0, 0, 0);
+    if (!block.visualRotation) block.visualRotation = new THREE.Euler();
+    applyMesh(block);
+    return;
+  }
   if (position.y < surface + HALF_SIZE) {
     position.y = surface + HALF_SIZE;
     if (block.dragging && block.dragTarget) {

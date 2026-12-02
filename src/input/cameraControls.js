@@ -13,13 +13,17 @@ function normalizeKey(event) {
   return ARROW_ALIASES[key] ?? key;
 }
 
-export function syncCameraToTerrain() {
+export function syncCameraToTerrain(delta = Infinity) {
   const desiredTargetY = heightAt(controls.target.x, controls.target.z) + TARGET_TERRAIN_OFFSET;
-  const correction = desiredTargetY - controls.target.y;
+  const correction = (desiredTargetY - controls.target.y) * (1 - Math.exp(-8 * delta));
   if (Math.abs(correction) > 0.001) {
     controls.target.y += correction;
     camera.position.y += correction;
   }
+  guardCameraFromTerrain();
+}
+
+function guardCameraFromTerrain() {
   const minimumCameraY = Math.max(heightAt(camera.position.x, camera.position.z), terrainHeightUpperBound(camera.position.x, camera.position.z)) + CAMERA_TERRAIN_CLEARANCE;
   if (camera.position.y < minimumCameraY) {
     camera.position.y = minimumCameraY;
@@ -29,8 +33,7 @@ export function syncCameraToTerrain() {
 }
 
 export function initCameraControls() {
-  // Keeps the orbit target hovering a fixed height above the ground.
-  controls.addEventListener('change', syncCameraToTerrain);
+  controls.addEventListener('change', guardCameraFromTerrain);
 
   window.addEventListener('keydown', event => {
     if (event.target instanceof HTMLInputElement) return;
@@ -64,7 +67,5 @@ export function panWithKeyboard(delta) {
     movement.normalize().multiplyScalar((keyboardState.has('shift') ? 95 : 48) * delta);
     controls.target.add(movement);
     camera.position.add(movement);
-    syncCameraToTerrain();
-    controls.update();
   }
 }

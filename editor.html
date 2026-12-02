@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blueprint Editor · The Field of White</title>
+  </head>
+  <body>
+    <main class="editor">
+      <header class="editor-header">
+        <a class="back-link" href="./">Back to the world</a>
+        <div class="editor-brand"><img src="/src/assets/penguin_idle.png" alt="" /><span>SNOWFLOE<br /><strong>BUILD CLUB</strong></span></div>
+      </header>
+
+      <div class="editor-title"><span class="eyebrow">PENGUIN BUILD CLUB</span><h1>Blueprint studio<span>.</span></h1></div>
+
+      <section class="panel layout-panel" aria-labelledby="layout-heading">
+        <div class="section-heading"><div><span class="section-number">01 / THE PLAN</span><h2 id="layout-heading"><span>design your own ice-build</span><span>penguins will build your designs!</span></h2></div><span class="grid-size">9 x 9</span></div>
+        <div class="layer-label">LAYER</div>
+        <div class="layers" id="layers" role="group" aria-label="Layer"></div>
+        <div class="grid" id="grid" role="group" aria-label="Blueprint layer"></div>
+        <div class="grid-key"><span><i class="key-block"></i> Ice block</span><span><i class="key-support"></i> Layer below</span><span><i class="key-loose"></i> Unconnected</span></div>
+      </section>
+
+      <section class="panel preview-panel" aria-labelledby="preview-heading">
+        <div class="section-heading"><div><span class="section-number">02 / THE VIEW</span><h2 id="preview-heading">A little perspective</h2></div><span class="preview-tag">3D</span></div>
+        <div class="preview" id="preview"></div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel library" aria-labelledby="save-heading">
+        <div class="section-heading"><div><span class="section-number">03 / THE COLLECTION</span><h2 id="save-heading">Give it a name</h2></div></div>
+        <form class="save-row" id="saveForm">
+          <input id="nameInput" aria-label="Blueprint name" placeholder="Blueprint name" autocomplete="off" required />
+          <button type="submit" class="primary">Save</button>
+        </form>
+        <div class="tool-row">
+          <button type="button" id="newButton" title="New build">New build</button>
+          <button type="button" id="clearButton" title="Clear blocks" aria-label="Clear blocks"></button>
+        </div>
+      </section>
+
+      <section class="portfolio" aria-labelledby="portfolio-heading">
+        <div class="section-heading portfolio-heading">
+          <div><span class="section-number">04 / THE COLLECTION</span><h2 id="portfolio-heading">Blueprint portfolio</h2></div>
+          <div class="portfolio-navigation">
+            <button type="button" id="portfolioPrevious" title="Previous designs" aria-label="Previous designs"></button>
+            <button type="button" id="portfolioNext" title="Next designs" aria-label="Next designs"></button>
+          </div>
+        </div>
+        <div class="portfolio-tabs" role="group" aria-label="Blueprint collection">
+          <button type="button" data-collection="built-in" aria-pressed="true">Build club</button>
+          <button type="button" data-collection="saved" aria-pressed="false">Your designs</button>
+        </div>
+        <ul class="saved" id="saved" aria-label="Blueprint designs"></ul>
+      </section>
+    </main>
+    <script type="module" src="/src/editor/editor.js"></script>
+  </body>
+</html>
