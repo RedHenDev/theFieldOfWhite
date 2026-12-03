@@ -1,9 +1,10 @@
-import { Blocks, Shuffle, createElement } from 'lucide';
+import { Blocks, Map, Shuffle, createElement } from 'lucide';
 import { randomEmojiSeed } from '../utils/random.js';
-import { mountBlueprintEditor } from './blueprintEditor.js';
+import { mountBlueprintEditor, mountExplorationPage } from './blueprintEditor.js';
 import { mountPenguinRadio } from './penguinRadio.js';
 import penguinIdle from '../assets/penguin_idle.png';
 import duckSprite from '../assets/ducky.png';
+import { saveCurrentExploration } from '../world/explorationWorld.js';
 
 // Renders the launch dialog, HUD and help into `app`; returns the pre-filled seed.
 export function mountLaunchScreen(app, onLaunch) {
@@ -26,6 +27,7 @@ export function mountLaunchScreen(app, onLaunch) {
 
   const radio = mountPenguinRadio(app);
   const openEditor = mountBlueprintEditor(app);
+  const openExploration = mountExplorationPage(app);
 
   // Colonies read saved blueprints when they start a build, so saving mid-game takes effect.
   const editorButton = document.createElement('button');
@@ -36,6 +38,18 @@ export function mountLaunchScreen(app, onLaunch) {
   editorButton.append(createElement(Blocks, { 'aria-hidden': 'true' }));
   editorButton.addEventListener('click', openEditor);
   app.querySelector('#hud').append(editorButton);
+
+  const mapButton = document.createElement('button');
+  mapButton.type = 'button';
+  mapButton.className = 'hud-button';
+  mapButton.title = 'World exploration';
+  mapButton.setAttribute('aria-label', 'Open world exploration');
+  mapButton.append(createElement(Map, { 'aria-hidden': 'true' }));
+  mapButton.addEventListener('click', () => {
+    saveCurrentExploration();
+    openExploration();
+  });
+  app.querySelector('#hud').append(mapButton);
 
   const seedInput = app.querySelector('#seedInput');
   app.querySelector('#shuffleSeed').append(createElement(Shuffle, { 'aria-hidden': 'true' }));

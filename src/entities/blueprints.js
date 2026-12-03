@@ -58,6 +58,23 @@ export const BUILT_IN_BLUEPRINTS = [
   ])
 ];
 
+export const TEMPLE_BLUEPRINT = makeBlueprint("Solomon's Temple", [
+  ...[-3, -2, -1, 0, 1, 2, 3].flatMap(x => [[x, 0, -1], [x, 0, 1]]),
+  [-3, 0, 0], [-1, 0, 0],
+  ...[-3, -1, 1, 3].flatMap(x => [[x, 1, -1], [x, 1, 1]]),
+  [3, 2, -1], [3, 2, 1]
+]);
+
+function normalizedCells(nodes) {
+  const minX = Math.min(...nodes.map(node => node.x));
+  const minZ = Math.min(...nodes.map(node => node.z));
+  return nodes.map(node => `${node.x - minX}:${node.y}:${node.z - minZ}`).sort().join('|');
+}
+
+export function isTempleBlueprint(blueprint) {
+  return blueprint?.nodes?.length === TEMPLE_BLUEPRINT.nodes.length && normalizedCells(blueprint.nodes) === normalizedCells(TEMPLE_BLUEPRINT.nodes);
+}
+
 // Cells reachable face-to-face from the root block (the lowest cell, first in list order).
 export function connectedKeys(cells) {
   if (!cells.length) return new Set();

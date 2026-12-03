@@ -8,7 +8,8 @@ import { disposeIcePool, makeIcePool } from '../world/icePools.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
 import { updatePenguinSounds } from '../audio/sounds.js';
 import { penguinName } from './penguinNames.js';
-import { BUILT_IN_BLUEPRINTS, loadCustomBlueprints } from './blueprints.js';
+import { BUILT_IN_BLUEPRINTS, isTempleBlueprint, loadCustomBlueprints } from './blueprints.js';
+import { recordTemple } from '../world/explorationWorld.js';
 import penguinWalkUrl from '../assets/penguin_walk.png';
 
 const ACTOR_CELL_SIZE = 192;
@@ -60,8 +61,7 @@ function chooseBlueprint(site) {
 }
 
 function showcaseIndex(cellX, cellZ) {
-  if (Math.abs(cellX) > 1 || Math.abs(cellZ) > 1) return -1;
-  return (cellZ + 1) * 3 + cellX + 1;
+  return cellX === 0 && cellZ === 0 ? 0 : -1;
 }
 
 function makeBuildSlots(originX, originZ, yaw, blueprint) {
@@ -149,7 +149,7 @@ function generateCell(cellX, cellZ) {
       const offsetZ = layout === 'line' ? (random() - 0.5) * 5 : Math.sin(angle) * radius;
       states.push(makeActorState(colonyX + offsetX, colonyZ + offsetZ, i, random, 'colony', layout, colonySize, colonyX, colonyZ));
     }
-  } else if (colonyChance < 0.06) {
+  } else if (colonyChance < 0.012) {
     const colonySize = 18 + Math.floor(random() * 16);
     const colonyX = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
     const colonyZ = cellCenterZ + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
@@ -176,7 +176,7 @@ function generateCell(cellX, cellZ) {
       const z = colonyZ + offsetZ;
       states.push(makeActorState(x, z, i, random, 'colony', layout, colonySize, colonyX, colonyZ));
     }
-  } else if (colonyChance < 0.14) {
+  } else if (colonyChance < 0.028) {
     const colonySize = 7 + Math.floor(random() * 9);
     const colonyX = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
     const colonyZ = cellCenterZ + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
@@ -187,7 +187,7 @@ function generateCell(cellX, cellZ) {
       const offsetZ = layout === 'line' ? (random() - 0.5) * 5 : Math.sin(angle * 0.5) * 11;
       states.push(makeActorState(colonyX + offsetX, colonyZ + offsetZ, i, random, 'colony', layout, colonySize, colonyX, colonyZ));
     }
-  } else if (colonyChance < 0.23) {
+  } else if (colonyChance < 0.046) {
     const colonySize = 3 + Math.floor(random() * 5);
     const colonyX = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
     const colonyZ = cellCenterZ + (random() - 0.5) * ACTOR_CELL_SIZE * 0.58;
@@ -196,7 +196,7 @@ function generateCell(cellX, cellZ) {
       const radius = 4 + random() * 7;
       states.push(makeActorState(colonyX + Math.cos(angle) * radius, colonyZ + Math.sin(angle) * radius, i, random, 'colony', 'gathering', colonySize, colonyX, colonyZ));
     }
-  } else if (colonyChance < 0.31) {
+  } else if (colonyChance < 0.09) {
     const soloCount = random() > 0.72 ? 2 : 1;
     for (let i = 0; i < soloCount; i++) {
       const x = cellCenterX + (random() - 0.5) * ACTOR_CELL_SIZE * 0.8;
@@ -567,6 +567,7 @@ function updateSites(delta) {
     }
     if (!activeCells.has(site.key)) continue;
     if (site.buildSlots.every(slot => slot.block && slot.block.placedSlot === slot)) {
+      if (isTempleBlueprint(site.blueprint)) recordTemple(site.buildOriginX, site.buildOriginZ, site.buildYaw);
       if (site.completedAt === null) site.completedAt = performance.now();
       if (performance.now() - site.completedAt >= 6000) {
         const previousExtent = blueprintExtent(site.blueprint);

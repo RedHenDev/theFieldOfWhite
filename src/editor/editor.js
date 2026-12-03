@@ -3,9 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ArrowLeft, ChevronLeft, ChevronRight, FilePlus2, Trash2, Eraser, createElement } from 'lucide';
 import './editor.css';
 import {
-  BUILT_IN_BLUEPRINTS, GRID_RADIUS, LAYERS, MAX_BLOCKS, MAX_NAME_LENGTH,
+  BUILT_IN_BLUEPRINTS, TEMPLE_BLUEPRINT, GRID_RADIUS, LAYERS, MAX_BLOCKS, MAX_NAME_LENGTH,
   connectedKeys, createBlueprintId, loadCustomBlueprints, saveCustomBlueprints, validateCells
 } from '../entities/blueprints.js';
+import { ACTIVE_SEED_KEY, loadExploration } from '../world/exploration.js';
 
 const key = (x, y, z) => `${x},${y},${z}`;
 const SPAN = GRID_RADIUS * 2 + 1;
@@ -191,7 +192,11 @@ function drawThumbnail(coordinates) {
 }
 
 function renderSaved() {
-  const designs = collection === 'saved' ? loadCustomBlueprints() : BUILT_IN_BLUEPRINTS;
+  const seed = sessionStorage.getItem(ACTIVE_SEED_KEY);
+  const discovered = Boolean(seed && loadExploration(seed).secretFound);
+  document.querySelector('[data-collection="discovered"]').hidden = !discovered;
+  if (!discovered && collection === 'discovered') collection = 'built-in';
+  const designs = collection === 'saved' ? loadCustomBlueprints() : collection === 'discovered' ? [TEMPLE_BLUEPRINT] : BUILT_IN_BLUEPRINTS;
   document.querySelectorAll('[data-collection]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.collection === collection)));
   savedEl.replaceChildren();
   if (!designs.length) {

@@ -8,6 +8,7 @@ import { updateGlitter } from './world/glitter.js';
 import { updateSnowfall } from './world/snowfall.js';
 import { rebuildTerrainIfFar } from './world/terrain.js';
 import { updatePenguinSelection } from './ui/penguinSelection.js';
+import { updateExploration } from './world/explorationWorld.js';
 
 export const clock = new THREE.Clock();
 
@@ -22,6 +23,7 @@ function animate() {
   panWithKeyboard(delta);
   controls.update();
   syncCameraToTerrain(delta);
+  updateExploration(controls.target.x, controls.target.z);
 
   updateSun();
   updateGlitter(clock.elapsedTime);

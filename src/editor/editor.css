@@ -87,6 +87,7 @@ h3 { margin: 24px 0 8px; font-size: 13px; }
 .portfolio-tabs { display: inline-flex; gap: 3px; margin-bottom: 16px; padding: 3px; border-radius: 5px; background: #dcece6; }
 .portfolio-tabs button { min-height: 32px; padding: 0 13px; border: 0; border-radius: 3px; background: transparent; color: #607d77; font-size: 12px; font-weight: 700; }
 .portfolio-tabs button[aria-pressed='true'] { background: white; color: var(--teal); box-shadow: 0 1px 3px rgba(35,61,64,.1); }
+.portfolio-tabs button[hidden] { display: none; }
 .saved { display: grid; grid-auto-columns: 180px; grid-auto-flow: column; gap: 12px; margin: 0; padding: 0 0 10px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; list-style: none; }
 .saved li { position: relative; min-width: 0; scroll-snap-align: start; }
 .design-load { display: flex; width: 100%; height: 192px; flex-direction: column; align-items: stretch; padding: 0 0 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); text-align: left; }

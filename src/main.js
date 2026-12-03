@@ -24,5 +24,5 @@ initCameraControls();
 initDragControls();
 initPenguinSelection(app);
 
-createWorld(initialSeed);
+createWorld(initialSeed, false);
 startAnimation();

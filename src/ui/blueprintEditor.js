@@ -1,16 +1,13 @@
-const CLOSE_MESSAGE = 'close-blueprint-editor';
-
-// Shows the blueprint editor over the world. The frame stays loaded after closing so unsaved edits survive.
-export function mountBlueprintEditor(app) {
+function mountWorldPage(app, { title, page, closeMessage }) {
   const overlay = document.createElement('div');
   overlay.className = 'editor-overlay';
   overlay.hidden = true;
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'Blueprint editor');
+  overlay.setAttribute('aria-label', title);
 
   const frame = document.createElement('iframe');
-  frame.title = 'Blueprint editor';
+  frame.title = title;
   overlay.append(frame);
   app.append(overlay);
 
@@ -24,7 +21,7 @@ export function mountBlueprintEditor(app) {
 
   function open() {
     opener = document.activeElement;
-    if (!frame.src) frame.src = new URL('editor.html', location.href).href;
+    if (!frame.src) frame.src = new URL(page, location.href).href;
     overlay.hidden = false;
     frame.contentWindow?.focus();
   }
@@ -34,11 +31,19 @@ export function mountBlueprintEditor(app) {
   });
 
   window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.source === frame.contentWindow && event.data?.type === CLOSE_MESSAGE) close();
+    if (event.origin === location.origin && event.source === frame.contentWindow && event.data?.type === closeMessage) close();
   });
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') close();
   });
 
   return open;
+}
+
+export function mountBlueprintEditor(app) {
+  return mountWorldPage(app, { title: 'Blueprint editor', page: 'editor.html', closeMessage: 'close-blueprint-editor' });
+}
+
+export function mountExplorationPage(app) {
+  return mountWorldPage(app, { title: 'World exploration', page: 'exploration.html', closeMessage: 'close-exploration' });
 }

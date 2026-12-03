@@ -203,6 +203,9 @@ canvas { display: block; }
   border: 0;
 }
 
+.exploration-toast { position: fixed; z-index: 15; left: 50%; top: 24px; max-width: min(440px, calc(100vw - 130px)); padding: 10px 16px; border: 1px solid #d5e9e4; border-radius: 6px; background: rgba(248, 253, 251, .95); color: #245c58; font-size: 13px; font-weight: 700; text-align: center; transform: translate(-50%, -12px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+.exploration-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
 .help {
   position: fixed;
   z-index: 10;

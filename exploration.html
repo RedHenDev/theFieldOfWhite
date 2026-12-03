@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>World Exploration · SnowFloe</title>
+  </head>
+  <body>
+    <main class="atlas">
+      <header class="atlas-header">
+        <a class="back-link" href="./">Back to the world</a>
+        <div class="brand"><img src="/src/assets/penguin_idle.png" alt="" /><span>SNOWFLOE<br /><strong>FIELD NOTES</strong></span></div>
+      </header>
+      <div class="atlas-title"><div><span class="eyebrow">A LITTLE WORLD, STILL UNFOLDING</span><h1>Field atlas<span>.</span></h1></div><div class="world-seed"><span>WORLD SEED</span><strong id="worldSeed"></strong></div></div>
+      <div class="atlas-layout">
+        <section class="map-section" aria-labelledby="mapHeading">
+          <div class="section-heading"><div><span class="eyebrow">THE EXPLORED WORLD</span><h2 id="mapHeading">The places we've been</h2></div><div class="map-tools"><button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out"></button><button id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in"></button><button id="fitMap" type="button" title="Fit explored map" aria-label="Fit explored map"></button><button id="locate" type="button" title="Find current location" aria-label="Find current location"></button></div></div>
+          <div class="map-frame"><canvas id="map" tabindex="0" role="img" aria-label="Map of explored territory, drag to move and use zoom controls to explore"></canvas><span class="north" aria-hidden="true">N &uarr;</span></div>
+          <div class="map-legend"><span><i class="legend-visited"></i> Explored</span><span><i class="legend-contour"></i> Contours: 2 units</span><span><i class="legend-location"></i> You are here</span><span id="clueLegend" hidden><i class="legend-clue"></i> A curious place</span><span id="templeLegend" hidden><i class="legend-temple"></i> The temple</span></div>
+          <div class="regions-heading"><div><span class="eyebrow">YOUR DISCOVERIES</span><h2>Regions</h2></div><span id="regionCount"></span></div>
+          <div class="region-content"><div class="region-list" id="regionList" aria-label="Visited regions"></div><form id="renameForm" class="rename-form"><label for="regionName">REGION NAME</label><div><input id="regionName" maxlength="48" autocomplete="off" /><button type="submit">Rename</button></div><p id="renameStatus" role="status"></p></form></div>
+        </section>
+        <aside class="journal" aria-labelledby="journalHeading">
+          <span class="eyebrow">THE STORY SO FAR</span><h2 id="journalHeading">Notes from the ice</h2>
+          <div class="journal-entries" id="journal"></div>
+          <div class="discovery" id="discovery" hidden><span class="eyebrow">A FORGOTTEN PLACE</span><h3>A blueprint found</h3><p>A curious plan for Solomon's Temple is waiting in the blueprint studio.</p><p class="source-note">A playful, simplified interpretation of the porch, hall and inner sanctuary described in <a href="https://www.biblegateway.com/passage/?search=1%20Kings%206&version=NRSVUE" target="_blank" rel="noopener noreferrer">1 Kings 6</a> and the <a href="https://www.britannica.com/topic/Temple-of-Jerusalem" target="_blank" rel="noopener noreferrer">Encyclopaedia Britannica</a>. Historical reconstructions vary.</p></div>
+          <div class="ending" id="ending" hidden><span class="eyebrow">A WAY HOME</span><h3>Home at last</h3><p>The temple shimmers. One by one the ducks gather, and the light carries them back to their pond. The penguins watch them go, and the ice is peaceful again.</p></div>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/src/exploration/atlas.js"></script>
+  </body>
+</html>
