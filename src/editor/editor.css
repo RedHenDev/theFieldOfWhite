@@ -91,11 +91,13 @@ h3 { margin: 24px 0 8px; font-size: 13px; }
 .saved { display: grid; grid-auto-columns: 180px; grid-auto-flow: column; gap: 12px; margin: 0; padding: 0 0 10px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; list-style: none; }
 .saved li { position: relative; min-width: 0; scroll-snap-align: start; }
 .design-load { display: flex; width: 100%; height: 192px; flex-direction: column; align-items: stretch; padding: 0 0 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); text-align: left; }
+.design-load.has-lore { height: 262px; }
 .design-load:hover, .saved li.editing .design-load { border-color: #69a79b; }
-.design-load canvas { width: 100%; height: 120px; background: #e8f4f1; }
+.design-load canvas { flex: 0 0 120px; width: 100%; height: 120px; background: #e8f4f1; }
 .design-name, .design-count { margin: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .design-name { margin-top: 10px; font-size: 13px; font-weight: 800; text-transform: capitalize; }
 .design-count { margin-top: 3px; color: #718e88; font-size: 11px; }
+.design-lore { margin: 8px 12px 0; color: #55746d; font-size: 11px; line-height: 1.4; }
 .design-delete { position: absolute; right: 7px; top: 7px; width: 30px; height: 30px; padding: 0; }
 .saved .empty { grid-column: 1 / -1; width: 250px; padding: 24px 0; color: var(--muted); font-size: 13px; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #78bdb0; outline-offset: 2px; }

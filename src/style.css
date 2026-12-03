@@ -233,7 +233,6 @@ canvas { display: block; }
   bottom: 18px;
   display: flex;
   align-items: center;
-  gap: 8px;
   padding: 5px;
   border: 1px solid rgba(255,255,255,.72);
   border-radius: 6px;
@@ -242,9 +241,10 @@ canvas { display: block; }
   color: #315d6e;
 }
 
-.penguin-radio[hidden], .penguin-radio-volume[hidden] { display: none; }
+.penguin-radio[hidden] { display: none; }
 
 .penguin-radio-toggle {
+  position: relative;
   display: grid;
   width: 34px;
   height: 34px;
@@ -257,23 +257,51 @@ canvas { display: block; }
   cursor: pointer;
 }
 
+.penguin-radio-toggle img { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.penguin-radio-toggle .penguin-radio-note { position: absolute; right: -2px; bottom: -1px; width: 14px; height: 14px; padding: 2px; border-radius: 50%; background: #315d6e; color: white; }
+
 .penguin-radio-toggle:hover, .penguin-radio-toggle[aria-pressed='true'] {
   background: #d3e6e9;
   color: #244d5d;
 }
 
-.penguin-radio-toggle:focus-visible, .penguin-radio-volume input:focus-visible {
+.penguin-radio-toggle:focus-visible, .penguin-radio-control:focus-visible, .penguin-radio-volume input:focus-visible {
   outline: 2px solid #315d6e;
   outline-offset: 2px;
 }
 
 .penguin-radio svg { width: 18px; height: 18px; }
 
+.penguin-radio-controls {
+  position: absolute;
+  right: 100%;
+  bottom: -1px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 6px 0 0 6px;
+  background: rgba(240,246,248,.94);
+  color: #315d6e;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .16s, visibility .16s;
+}
+
+.penguin-radio:hover .penguin-radio-controls, .penguin-radio:focus-within .penguin-radio-controls, .penguin-radio.expanded .penguin-radio-controls { visibility: visible; opacity: 1; pointer-events: auto; }
+.penguin-radio-track { max-width: 100px; overflow: hidden; color: #557080; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.penguin-radio-control { display: grid; width: 30px; height: 34px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.penguin-radio-control:hover { background: #d3e6e9; }
+.penguin-radio-control:disabled { opacity: .4; cursor: default; }
+.penguin-radio-control svg { width: 16px; height: 16px; }
+
 .penguin-radio-volume {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-left: 6px;
+  padding-left: 4px;
 }
 
 .penguin-radio-volume input {
@@ -286,4 +314,6 @@ canvas { display: block; }
 @media (max-width: 480px) {
   .help { right: 12px; bottom: 66px; max-width: min(260px, calc(100vw - 24px)); }
   .penguin-radio { right: 12px; bottom: 12px; }
+  .penguin-radio-track { display: none; }
+  .penguin-radio-volume input { width: 56px; }
 }

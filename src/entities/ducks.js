@@ -8,6 +8,7 @@ import { updateDuckSound } from '../audio/sounds.js';
 import duckWalkUrl from '../assets/ducky.png';
 import { completeExploration, getExplorationState } from '../world/explorationWorld.js';
 import { COLONY_VISIT_RADIUS, ColonyVisits, allDucksOutside, avoidColony, colonyDistance } from './colonyVisits.js';
+import { findRelocationCandidate } from './duckNavigation.js';
 
 const GROUP_SIZES = [2, 2, 2, 6, 2, 6, 6];
 const DUCK_SPEED = 5;
@@ -38,6 +39,7 @@ duckTexture.minFilter = THREE.NearestFilter;
 let groups = [];
 let random = Math.random;
 let colonyVisits = new ColonyVisits();
+let nextNearbyArrival = 0;
 
 function acquireDuck() {
   const duck = pool.find(item => !item.assigned);
@@ -78,6 +80,7 @@ export function resetDucks(seed) {
   }
   random = createRandom(hashSeed(seed) ^ 0xD0C5);
   colonyVisits = new ColonyVisits();
+  nextNearbyArrival = 0;
   groups = GROUP_SIZES.map(size => ({
     ducks: Array.from({ length: size }, acquireDuck),
     initialized: false,
@@ -123,8 +126,9 @@ function spawnGroup(group, cameraX, cameraZ, sites = []) {
     });
     group.initialized = true;
     group.active = true;
-    return;
+    return true;
   }
+  return false;
 }
 
 function canVisitColony(group, site, elapsedTime) {
@@ -158,6 +162,7 @@ function chooseTarget(group, penguins, cameraX, cameraZ, sites, elapsedTime) {
   let best = Infinity;
   for (const site of sites) {
     if (elapsedTime < group.nextDisruption || site.fishCount < FISH_RAID_THRESHOLD || !canVisitColony(group, site, elapsedTime)) continue;
+    if (Math.hypot(site.fishX - cameraX, site.fishZ - cameraZ) > 260) continue;
     const distance = Math.hypot(site.fishX - leader.x, site.fishZ - leader.z);
     if (distance < best) {
       best = distance;
@@ -175,6 +180,7 @@ function chooseTarget(group, penguins, cameraX, cameraZ, sites, elapsedTime) {
   best = Infinity;
   for (const penguin of penguins) {
     if (penguin.fishStage === 'diving') continue;
+    if (Math.hypot(penguin.x - cameraX, penguin.z - cameraZ) > 260) continue;
     const site = sites.find(candidate => candidate.key === penguin.key)
       ?? sites.find(candidate => colonyDistance(candidate, penguin.x, penguin.z) < COLONY_VISIT_RADIUS);
     if ((site && !canVisitColony(group, site, elapsedTime)) || (group.colonyKey && site?.key !== group.colonyKey)) continue;
@@ -206,9 +212,9 @@ function chooseTarget(group, penguins, cameraX, cameraZ, sites, elapsedTime) {
   }
 
   const angle = random() * Math.PI * 2;
-  const distance = 90 + random() * 70;
-  group.targetX = leader.x + Math.cos(angle) * distance;
-  group.targetZ = leader.z + Math.sin(angle) * distance;
+  const distance = 20 + random() * 35;
+  group.targetX = cameraX + Math.cos(angle) * distance;
+  group.targetZ = cameraZ + Math.sin(angle) * distance;
 }
 
 function moveDuck(duck, targetX, targetZ, delta, speed) {
@@ -379,6 +385,23 @@ export function updateDucks(elapsedTime, delta, cameraX, cameraZ, penguins, disr
     }
     if (!group.active && cameraDistance < RESUME_DISTANCE && group.ducks.every(duck => outsideView(duck.x, duck.z))) group.active = true;
     if (group.colonyKey && !sites.some(site => site.key === group.colonyKey)) colonyVisits.release(group);
+  }
+
+  if (elapsedTime >= nextNearbyArrival) {
+    const candidate = findRelocationCandidate(groups, cameraX, cameraZ, outsideView);
+    if (candidate) {
+      if (spawnGroup(candidate, cameraX, cameraZ, sites)) {
+        if (candidate.raidStage) finishRaid(candidate, elapsedTime);
+        colonyVisits.release(candidate);
+        candidate.lastColonyKey = null;
+        candidate.nextColonyAt = 0;
+        candidate.nextDecision = elapsedTime;
+        candidate.nextDisruption = elapsedTime + 1;
+        nextNearbyArrival = elapsedTime + 20;
+      } else {
+        nextNearbyArrival = elapsedTime + 2;
+      }
+    }
   }
 
   for (const site of sites) {

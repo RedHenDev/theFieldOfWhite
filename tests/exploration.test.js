@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_NOTES, STORY_FRAGMENTS, journalEntry, loadExploration, regionAt, regionName, regionPolygon, regionSite, revealLocation, saveExploration, secretLocation } from '../src/world/exploration.js';
-import { TEMPLE_BLUEPRINT, isTempleBlueprint, makeBlueprint, validateCells } from '../src/entities/blueprints.js';
+import { BUILT_IN_BLUEPRINTS, TEMPLE_BLUEPRINT, isTempleBlueprint, makeBlueprint, validateCells } from '../src/entities/blueprints.js';
 
 const values = new Map();
 globalThis.localStorage = {
@@ -125,6 +125,13 @@ test('temple design is valid and recognized by its layout', () => {
   assert.equal(isTempleBlueprint(makeBlueprint('saved copy', cells)), true);
   assert.equal(isTempleBlueprint(makeBlueprint('moved copy', cells.map(([x, y, z]) => [x + 1, y, z]))), true);
   assert.equal(isTempleBlueprint(makeBlueprint('other', [[0, 0, 0]])), false);
+});
+
+test('every built-in blueprint has its own lore', () => {
+  const lore = BUILT_IN_BLUEPRINTS.map(blueprint => blueprint.lore);
+  assert.ok(lore.every(note => typeof note === 'string' && note.length > 0));
+  assert.equal(new Set(lore).size, BUILT_IN_BLUEPRINTS.length);
+  assert.ok(TEMPLE_BLUEPRINT.lore);
 });
 
 test('unavailable storage does not crash the world', () => {

@@ -7,6 +7,17 @@ const STORAGE_KEY = 'fieldOfWhite.blueprints.v1';
 
 const cellKey = ([x, y, z]) => `${x},${y},${z}`;
 const touching = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) === 1;
+const BUILD_LORE = {
+  tower: 'A lookout for spotting wandering stars before they settle in the snow.',
+  pavilion: 'A gathering place where penguins invite the northern lights to dance.',
+  'L wall': 'It keeps the wind off lunch. This is its entire, very practical purpose.',
+  arch: 'A lucky doorway said to make every journey home a little shorter.',
+  stair: 'A staircase for reaching wishes caught just above the ice.',
+  zigzag: 'A winding charm that confuses bad weather on its way to the colony.',
+  'H hall': 'A meeting place whose ice beams carry whispers to distant friends.',
+  'ring fort': 'A circle of ice where the colony keeps its dreams safe overnight.',
+  'T wall': 'A frostward that catches stray snowflakes and turns them into luck.'
+};
 
 export function makeBlueprint(name, coordinates) {
   const unique = [...new Map(coordinates.map(cell => [cell.join(':'), cell])).values()];
@@ -56,14 +67,14 @@ export const BUILT_IN_BLUEPRINTS = [
     [-1, 1, 0], [0, 1, 0], [1, 1, 0],
     [0, 0, 1], [0, 0, 2]
   ])
-];
+].map(blueprint => ({ ...blueprint, lore: BUILD_LORE[blueprint.name] }));
 
-export const TEMPLE_BLUEPRINT = makeBlueprint("Solomon's Temple", [
+export const TEMPLE_BLUEPRINT = { ...makeBlueprint("Solomon's Temple", [
   ...[-3, -2, -1, 0, 1, 2, 3].flatMap(x => [[x, 0, -1], [x, 0, 1]]),
   [-3, 0, 0], [-1, 0, 0],
   ...[-3, -1, 1, 3].flatMap(x => [[x, 1, -1], [x, 1, 1]]),
   [3, 2, -1], [3, 2, 1]
-]);
+]), lore: 'A mysterious doorway whose magic may lead the ducks back home.' };
 
 function normalizedCells(nodes) {
   const minX = Math.min(...nodes.map(node => node.x));

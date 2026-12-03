@@ -20,6 +20,7 @@ Open the URL printed by Vite. Enter a three-emoji seed or use the suggested rand
 - Push the base of a stack to move it, or touch an upper block to send it and the blocks above it falling.
 - Ice blocks slide downhill and periodically spawn beside the glacier.
 - Penguins form persistent colonies, build walls, pyramids and bridges, dive for bright-colored fish, and grow colony piles. Ducks can raid piles and shove nearby blocks across the ground, bringing structures apart.
+- Hover over or focus the penguin radio for playback, track navigation and volume controls.
 
 The terrain and colonies are procedurally generated from the entered seed.
 
@@ -33,7 +34,7 @@ Exploration, region names, discoveries and the ending are saved in browser stora
 
 Click the blocks button beside the seed badge while playing to open the blueprint editor over the world without interrupting it (Esc or "Back to the world" closes it, and unsaved edits are kept until the page reloads). Use it to design your own ice-block structure on a 9 x 9 grid, up to 6 layers high and 40 blocks. Blocks must touch face to face and at least one must sit on the ground. Saved blueprints live in your browser's local storage.
 
-Browse the portfolio to load built-in structures or your saved designs into the editor. Use New build to start a fresh design.
+Browse the portfolio to load built-in structures or your saved designs into the editor. Built-in designs include penguin lore. Use New build to start a fresh design.
 
 Every colony builds each saved blueprint once, after the structure it is currently working on, and then returns to the built-in designs. Re-saving a blueprint makes colonies build the new version.
 
@@ -45,11 +46,13 @@ Run the exploration regression checks with `npm test`.
 
 ## Future Ideas
 
-0 Ice pools sometimes interrupt terrain or look too thin/arificial. 
+0 Ice pools sometimes interrupt terrain or look too thin/arificial. Solution might be to thicken the edge 'stones' and perhaps the water an extruded prism? DONE
 
-0 Brief not for all build designs about penguin use for each. Oh, they should have a penguin lore -- almost always to do with magic. One of the builds humorously ordinary.
+0 Brief note for all default, non-user made build designs in the editor about the penguins' use for each. Oh, they should have a penguin lore -- almost always to do with magic. One of the builds humorously ordinary. DONE
 
-0 radio skip, back etc buttons/controls. ONly appear after hovering over radio icon. Also need to redesign penguin radio icon.
+0 radio skip, back etc buttons/controls. ONly appear after hovering over radio icon. Also need to redesign penguin radio icon. DONE
+
+0 Ducks should make their way to the user's location. Perhaps some teleporting allowed to accomplish this? DONE
 
 0 Christmas element?
 

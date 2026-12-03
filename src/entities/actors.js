@@ -4,7 +4,7 @@ import { iceBlocks, makeIceBlock, anchorBlock, stapleBlock } from './iceBlocks.j
 import { heightAt } from '../world/terrain.js';
 import { createRandom, hashSeed } from '../utils/random.js';
 import { resetDucks, updateDucks } from './ducks.js';
-import { disposeIcePool, makeIcePool } from '../world/icePools.js';
+import { disposeIcePool, findPoolPosition, makeIcePool } from '../world/icePools.js';
 import { FISH_COLORS, makeFishSprite } from './fish.js';
 import { updatePenguinSounds } from '../audio/sounds.js';
 import { penguinName } from './penguinNames.js';
@@ -322,10 +322,21 @@ function ensureColonySite(key, states) {
   const angle = random() * Math.PI * 2;
   const pileX = colonyState.colonyX + Math.cos(angle) * PILE_DISTANCE;
   const pileZ = colonyState.colonyZ + Math.sin(angle) * PILE_DISTANCE;
-  const poolX = colonyState.colonyX - Math.cos(angle) * 24;
-  const poolZ = colonyState.colonyZ - Math.sin(angle) * 24;
   const fishX = colonyState.colonyX - Math.cos(angle) * 7;
   const fishZ = colonyState.colonyZ - Math.sin(angle) * 7;
+  const { x: poolX, z: poolZ } = findPoolPosition(
+    colonyState.colonyX - Math.cos(angle) * 24,
+    colonyState.colonyZ - Math.sin(angle) * 24,
+    7,
+    [{ x: fishX, z: fishZ, clearance: 16 }, { x: pileX, z: pileZ, clearance: 23 }, { x: colonyState.colonyX, z: colonyState.colonyZ, clearance: 15 }]
+  );
+  const eggPosition = findPoolPosition(
+    pileX + Math.cos(angle) * 10,
+    pileZ + Math.sin(angle) * 10,
+    9,
+    [{ x: poolX, z: poolZ, clearance: 20 }, { x: fishX, z: fishZ, clearance: 18 }, { x: pileX, z: pileZ, clearance: 8 }],
+    { x: pileX, z: pileZ, radius: 25 }
+  );
   const displayIndex = showcaseIndex(cellX, cellZ);
   const builtInIndex = displayIndex >= 0 ? displayIndex : Math.floor(random() * BUILT_IN_BLUEPRINTS.length);
   const buildYaw = random() * Math.PI * 2;
@@ -346,7 +357,7 @@ function ensureColonySite(key, states) {
     buildGeneration: 0,
     buildSlots: [],
     completedAt: null,
-    mesh: makeIcePool(pileX + Math.cos(angle) * 10, pileZ + Math.sin(angle) * 10, 9, random, true),
+    mesh: makeIcePool(eggPosition.x, eggPosition.z, 9, random, true),
     pool: makeIcePool(poolX, poolZ, 7, random),
     poolX, poolZ, fishX, fishZ,
     fishPile: makeFishPile(fishX, fishZ, random),
@@ -890,7 +901,13 @@ export function updateActors(elapsedTime, delta, cameraX, cameraZ) {
     const playWiggle = state.activity === 'playing' ? Math.sin(elapsedTime * 7 + state.phase) * 0.12 : 0;
     const playHop = state.activity === 'playing' ? Math.abs(Math.sin(elapsedTime * 5 + state.phase)) * 0.45 : 0;
     state.mesh.material.rotation = diveRotation + playWiggle;
-    state.mesh.position.y = heightAt(state.x, state.z) + 5.2 * state.size + diveOffset + playHop + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
+    let surface = heightAt(state.x, state.z);
+    const fishingSite = state.fishStage ? colonySites.get(state.key) : null;
+    if (fishingSite) {
+      const poolDistance = Math.hypot(state.x - fishingSite.poolX, state.z - fishingSite.poolZ);
+      surface = THREE.MathUtils.lerp(surface, fishingSite.pool.userData.waterLevel, 1 - THREE.MathUtils.smoothstep(poolDistance, 1, 10));
+    }
+    state.mesh.position.y = surface + 5.2 * state.size + diveOffset + playHop + (state.activity === 'resting' ? 0 : Math.sin(elapsedTime * 2 + state.phase) * 0.35);
     state.mesh.visible = visible;
     const carriedFish = state.mesh.children[0];
     carriedFish.visible = state.carryingFish && state.fishStage !== 'diving';

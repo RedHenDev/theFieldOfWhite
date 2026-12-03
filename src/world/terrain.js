@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene } from '../core/scene.js';
 import { hashSeed } from '../utils/random.js';
-import { fbm, hashGrid, smoothNoise, terrainHeight } from './noise.js';
+import { fbm, hashGrid, interpolateTerrainCell, smoothNoise, terrainHeight } from './noise.js';
 import { createSnowTexture } from './snowTexture.js';
 
 export const TERRAIN_SIZE = 256;
@@ -18,12 +18,14 @@ const BLOOM_PALETTES = [
 
 const snowTexture = createSnowTexture();
 const terrainChunks = new Map();
+const proceduralSurfaceHeights = new Map();
 const chunkCenter = new THREE.Vector2(Infinity, Infinity);
 const scratchCenter = new THREE.Vector2();
 let seedHash = 1779033703;
 
 export function setTerrainSeed(seed) {
   seedHash = hashSeed(seed);
+  proceduralSurfaceHeights.clear();
 }
 
 export function getSeedHash() {
@@ -32,6 +34,34 @@ export function getSeedHash() {
 
 export function heightAt(x, z) {
   return terrainHeight(seedHash, x, z);
+}
+
+export function terrainSurfaceAt(x, z) {
+  const chunkX = Math.floor((x + TERRAIN_SIZE / 2) / TERRAIN_SIZE);
+  const chunkZ = Math.floor((z + TERRAIN_SIZE / 2) / TERRAIN_SIZE);
+  const mesh = terrainChunks.get(`${chunkX}:${chunkZ}`);
+  const spacing = TERRAIN_SIZE / TERRAIN_SEGMENTS;
+  const localX = (x - chunkX * TERRAIN_SIZE + TERRAIN_SIZE / 2) / spacing;
+  const localZ = (z - chunkZ * TERRAIN_SIZE + TERRAIN_SIZE / 2) / spacing;
+  const column = THREE.MathUtils.clamp(Math.floor(localX), 0, TERRAIN_SEGMENTS - 1);
+  const row = THREE.MathUtils.clamp(Math.floor(localZ), 0, TERRAIN_SEGMENTS - 1);
+  const fractionX = localX - column;
+  const fractionZ = localZ - row;
+  const sample = (sampleColumn, sampleRow) => {
+    if (mesh) return mesh.geometry.attributes.position.getY(sampleRow * (TERRAIN_SEGMENTS + 1) + sampleColumn);
+    const key = `${chunkX}:${chunkZ}:${sampleColumn}:${sampleRow}`;
+    if (!proceduralSurfaceHeights.has(key)) {
+      const sampleX = chunkX * TERRAIN_SIZE + Math.fround(-TERRAIN_SIZE / 2 + sampleColumn * spacing);
+      const sampleZ = chunkZ * TERRAIN_SIZE + Math.fround(-TERRAIN_SIZE / 2 + sampleRow * spacing);
+      proceduralSurfaceHeights.set(key, Math.fround(heightAt(sampleX, sampleZ)));
+    }
+    return proceduralSurfaceHeights.get(key);
+  };
+  const first = sample(column, row);
+  const right = sample(column + 1, row);
+  const below = sample(column, row + 1);
+  const diagonal = sample(column + 1, row + 1);
+  return interpolateTerrainCell(first, right, below, diagonal, fractionX, fractionZ);
 }
 
 export function terrainHeightUpperBound(x, z) {
@@ -125,6 +155,7 @@ function updateTerrainChunks() {
 }
 
 export function clearTerrain() {
+  proceduralSurfaceHeights.clear();
   for (const chunk of terrainChunks.values()) {
     scene.remove(chunk);
     chunk.geometry.dispose();
@@ -134,6 +165,7 @@ export function clearTerrain() {
 }
 
 export function rebuildTerrainAround(x, z) {
+  proceduralSurfaceHeights.clear();
   chunkCenter.set(x, z);
   updateTerrainChunks();
 }

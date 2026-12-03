@@ -41,6 +41,12 @@ export function ridgeNoise(seed, x, z, scale) {
   return 1 - Math.abs(noise * 2 - 1);
 }
 
+export function interpolateTerrainCell(first, right, below, diagonal, fractionX, fractionZ) {
+  return fractionX + fractionZ <= 1
+    ? first + (right - first) * fractionX + (below - first) * fractionZ
+    : diagonal + (below - diagonal) * (1 - fractionX) + (right - diagonal) * (1 - fractionZ);
+}
+
 export function terrainHeight(seedHash, x, z) {
   const continental = fbm(seedHash, x, z, 220, 5);
   const rolling = fbm(seedHash ^ 0x68bc21eb, x + 71, z - 38, 72, 4);

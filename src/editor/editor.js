@@ -219,8 +219,17 @@ function renderSaved() {
     const load = document.createElement('button');
     load.type = 'button';
     load.className = 'design-load';
+    load.classList.toggle('has-lore', Boolean(blueprint.lore));
     load.setAttribute('aria-label', `Load ${blueprint.name}`);
     load.append(drawThumbnail(coordinates), label, count);
+    if (blueprint.lore) {
+      const lore = document.createElement('span');
+      lore.className = 'design-lore';
+      lore.id = `design-lore-${collection}-${designs.indexOf(blueprint)}`;
+      lore.textContent = blueprint.lore;
+      load.setAttribute('aria-describedby', lore.id);
+      load.append(lore);
+    }
     load.addEventListener('click', () => {
       if (!canReplaceDraft()) return;
       cells.clear();
