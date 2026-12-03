@@ -84,6 +84,18 @@ test('visits, discoveries, names and completion persist per seed', () => {
   assert.deepEqual(loadExploration('another-world').regions, []);
 });
 
+test('a secret found in a new region reports both discoveries only once', () => {
+  const state = loadExploration('J3L');
+  revealLocation(state, 0, 0);
+  const secret = secretLocation(state.seed);
+  const first = revealLocation(state, secret.x, secret.z);
+  const revisit = revealLocation(state, secret.x, secret.z);
+  assert.equal(first.newRegion, true);
+  assert.equal(first.foundSecret, true);
+  assert.equal(revisit.newRegion, false);
+  assert.equal(revisit.foundSecret, false);
+});
+
 test('legacy discoveries and renamed journal entries survive region migration', () => {
   values.set('fieldOfWhite.exploration.v1:legacy', JSON.stringify({
     cells: { '0:0': true, '4:0': true },

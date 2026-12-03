@@ -4,6 +4,8 @@ import { heightAt } from './terrain.js';
 import { ACTIVE_SEED_KEY, loadExploration, regionAt, regionName, revealLocation, saveExploration, secretLocation } from './exploration.js';
 import { TEMPLE_BLUEPRINT } from '../entities/blueprints.js';
 import { anchorBlock, iceBlocks, makeIceBlock, stapleBlock } from '../entities/iceBlocks.js';
+import { playRegionDiscovery } from '../audio/sounds.js';
+import { clearRegionGlow, showRegionGlow, updateRegionGlow } from './regionGlow.js';
 
 let state = null;
 let landmark = null;
@@ -84,6 +86,7 @@ function createPortal(temple) {
 
 export function startExploration(seed, x, z) {
   removePortal();
+  clearRegionGlow();
   if (landmark) {
     scene.remove(landmark);
     const geometries = new Set();
@@ -100,16 +103,25 @@ export function startExploration(seed, x, z) {
   landmark = createLandmark(seed);
   if (state.temple) restoreTemple(state.temple);
   if (state.temple && !state.completed) createPortal(state.temple);
-  revealLocation(state, x, z);
+  const result = revealLocation(state, x, z);
   saveExploration(state);
+  if (result.newRegion) {
+    playRegionDiscovery();
+    showRegionGlow(x, z);
+  }
 }
 
 export function updateExploration(x, z) {
   if (!state) return;
+  updateRegionGlow();
   if (portal) portal.scale.setScalar(1 + Math.sin(performance.now() * 0.003) * 0.04);
   const result = revealLocation(state, x, z);
   if (!result.changed) return;
   saveExploration(state);
+  if (result.newRegion) {
+    playRegionDiscovery();
+    showRegionGlow(x, z);
+  }
   if (result.foundSecret) showDiscovery('A forgotten place. A blueprint has been found.');
   else if (result.newRegion) {
     const region = regionAt(x, z, state.seed);

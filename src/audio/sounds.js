@@ -130,6 +130,15 @@ export function playBlockPush(x, z) {
   noise(output, 320, 0.12, 0.12);
 }
 
+export function playRegionDiscovery() {
+  if (!context || context.state !== 'running' || !master) return;
+  const notes = [659.25, 830.61, 987.77, 1318.51];
+  notes.forEach((frequency, index) => {
+    tone(master, 'sine', frequency, frequency * 0.998, 0.38, 0.16, index * 0.1);
+    tone(master, 'sine', frequency * 2, frequency * 1.99, 0.22, 0.035, index * 0.1);
+  });
+}
+
 export function updatePenguinSounds(elapsedTime, penguins) {
   if (!context || context.state !== 'running' || elapsedTime < nextPenguin) return;
   nextPenguin = elapsedTime + 2;

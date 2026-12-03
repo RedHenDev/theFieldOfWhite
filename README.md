@@ -25,7 +25,7 @@ The terrain and colonies are procedurally generated from the entered seed.
 
 ## World exploration
 
-Use the map button beside the seed badge to open the field atlas. Moving through the world reveals terrain contours and irregular named regions; select a region to rename it. Drag the map or use its zoom and location controls to navigate. New regions add field notes to the journal, with a new clue every three discoveries. A mysterious location becomes visible after further exploration.
+Use the map button beside the seed badge to open the field atlas. Moving through the world reveals terrain contours and irregular named regions; select a region to rename it. Drag the map or use its zoom and location controls to navigate. A jingle and colorful sparkles mark each new region. New regions add field notes to the journal, with a new clue every three discoveries. A mysterious location becomes visible after further exploration.
 
 Exploration, region names, discoveries and the ending are saved in browser storage separately for each seed. The secret blueprint can be loaded from the editor's Discoveries collection and saved for colonies to build.
 
@@ -45,9 +45,17 @@ Run the exploration regression checks with `npm test`.
 
 ## Future Ideas
 
-0 Both penguin colonies and regions need to be more sparse and rarer to discover (also regions not sqaure shaped; so, only issue will be to not overlap them). Minimap should, therefore, look like a topographical style map -- rather beautiful and technical, inviting further exploration. The narrative should not reveal ducks' secret provenance so quickly. Perhaps a new key element of the secret revealed every 3 new regions discovered. Otherwise, field notes observant of both penguin and duck behaviours, but not including narrative revelation. Oh, plenty of (humours) details about penguin frustration with the newcomers, of course.
+0 Ice pools sometimes interrupt terrain or look too thin/arificial. 
 
-0 Jingle when new region discovered.
+0 Brief not for all build designs about penguin use for each. Oh, they should have a penguin lore -- almost always to do with magic. One of the builds humorously ordinary.
+
+0 radio skip, back etc buttons/controls. ONly appear after hovering over radio icon. Also need to redesign penguin radio icon.
+
+0 Christmas element?
+
+0 Both penguin colonies and regions need to be more sparse and rarer to discover (also regions not sqaure shaped; so, only issue will be to not overlap them). Minimap should, therefore, look like a topographical style map -- rather beautiful and technical, inviting further exploration. The narrative should not reveal ducks' secret provenance so quickly. Perhaps a new key element of the secret revealed every 3 new regions discovered. Otherwise, field notes observant of both penguin and duck behaviours, but not including narrative revelation. Oh, plenty of (humours) details about penguin frustration with the newcomers, of course. DONE
+
+0 Jingle when new region discovered. DONE
 
 0 UI overhaul. Featuring little ducks and penguins. DONE
 
