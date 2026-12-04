@@ -11,6 +11,10 @@ npm run dev
 
 Open the URL printed by Vite. Enter a three-emoji seed or use the suggested random seed, then launch the world.
 
+## Deploy to GitHub Pages
+
+In the repository's Settings > Pages, set the source to GitHub Actions. Push to `main` or run the Deploy to GitHub Pages workflow manually; it builds the app and publishes `dist/`.
+
 ## Controls
 
 - Drag empty snow or use WASD or arrow keys to pan; right-drag to orbit.
